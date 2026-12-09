@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arbeitszeiterfassung – Kita Sonnenschein</title>
+  <meta name="description" content="Arbeitszeiten erfassen, Plus und Minus automatisch berechnen. Schulprojekt mit Beispieldaten.">
+  <meta name="color-scheme" content="light dark">
+
+  <!-- Vier CSS-Dateien mit klarer Zuständigkeit (Tokens, Basis, Layout, Bausteine), keine externen Schriften -->
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <script src="js/theme.js"></script>
+  <script src="js/util.js" defer></script>
+  <script src="js/zeiten.js" defer></script>
+  <script src="js/verwaltung.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
+
+  <header class="site-header">
+    <div class="container site-header__row">
+      <p class="wordmark">Kita Sonnenschein</p>
+      <div class="header-tools">
+        <nav id="hauptnav" aria-label="Hauptnavigation" hidden>
+          <ul class="nav">
+            <li><button type="button" class="nav__btn" data-ansicht="zeiten">Zeiten</button></li>
+            <li id="nav-verwaltung" hidden><button type="button" class="nav__btn" data-ansicht="verwaltung">Verwaltung</button></li>
+            <li><button type="button" class="nav__btn" data-ansicht="konto">Konto</button></li>
+          </ul>
+        </nav>
+        <div class="theme-switch">
+          <label for="darstellung">Darstellung</label>
+          <select id="darstellung">
+            <option value="auto">Wie System</option>
+            <option value="light">Hell</option>
+            <option value="dark">Dunkel</option>
+          </select>
+        </div>
+        <div id="benutzer-bereich" class="user-box" hidden>
+          <p id="benutzer-name"></p>
+          <button type="button" id="abmelden" class="btn btn--secondary">Abmelden</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="inhalt" class="container" tabindex="-1">
+    <div class="page-head">
+      <h1>Arbeitszeiterfassung</h1>
+      <!-- Rückmeldung für Screenreader und alle anderen (Statusmeldungen) -->
+      <p id="status" class="status" role="status"></p>
+    </div>
+
+    <!-- Anmeldung -->
+    <section id="login-ansicht" aria-labelledby="login-titel">
+      <h2 id="login-titel">Anmelden</h2>
+      <form id="login-form" class="panel form" novalidate>
+        <div class="field">
+          <label for="benutzername">Benutzername</label>
+          <input id="benutzername" name="benutzername" type="text" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="passwort">Passwort</label>
+          <input id="passwort" name="passwort" type="password" autocomplete="current-password" required aria-describedby="login-fehler">
+          <p id="login-fehler" class="field__error" hidden></p>
+        </div>
+        <button type="submit" class="btn btn--primary">Anmelden</button>
+      </form>
+      <p class="muted">Demo mit erfundenen Daten. Zugangsdaten stehen in der README.</p>
+    </section>
+
+    <!-- Ansicht: Zeiten -->
+    <div id="ansicht-zeiten" class="app" hidden>
+      <div id="admin-auswahl" class="field field--inline" hidden>
+        <label for="person">Person</label>
+        <select id="person"></select>
+      </div>
+
+      <div class="month-nav">
+        <button type="button" id="monat-zurueck" class="btn btn--secondary" aria-label="Vorheriger Monat">‹ Zurück</button>
+        <h2 id="monat-titel" aria-live="polite"></h2>
+        <button type="button" id="monat-vor" class="btn btn--secondary" aria-label="Nächster Monat">Weiter ›</button>
+      </div>
+
+      <div class="workspace">
+        <div class="workspace__side">
+          <section aria-labelledby="saldo-titel" class="panel panel--tint">
+            <h3 id="saldo-titel">Ihr Stand</h3>
+            <p id="saldo-gross" class="saldo-big"></p>
+            <dl id="saldo-liste" class="summary"></dl>
+            <p id="saldo-hinweis" class="muted"></p>
+          </section>
+
+          <section id="eintrag-panel" aria-labelledby="form-titel" class="panel">
+            <h3 id="form-titel">Zeit eintragen</h3>
+            <form id="eintrag-form" class="form" novalidate>
+              <div class="field">
+                <label for="datum">Datum</label>
+                <input id="datum" name="datum" type="date" required>
+              </div>
+              <div class="field">
+                <label for="art">Art</label>
+                <select id="art" name="art" required>
+                  <optgroup label="Arbeitszeit">
+                    <option value="kern">Kernzeit am Kind</option>
+                    <option value="verfuegung">Verfügungszeit</option>
+                    <option value="fortbildung">Fortbildung</option>
+                  </optgroup>
+                  <optgroup label="Abwesenheit">
+                    <option value="urlaub">Urlaub</option>
+                    <option value="krank">Krank</option>
+                    <option value="feiertag">Feiertag</option>
+                    <option value="entlastung">Entlastungstag</option>
+                    <option value="ausgleich">Freizeitausgleich (Plusstunden abbauen)</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div id="zeit-felder" class="field-row">
+                <div class="field">
+                  <label for="von">Von</label>
+                  <input id="von" name="von" type="time">
+                </div>
+                <div class="field">
+                  <label for="bis">Bis</label>
+                  <input id="bis" name="bis" type="time">
+                </div>
+              </div>
+              <p id="abwesenheit-hinweis" class="muted" hidden></p>
+              <div class="field">
+                <label for="bemerkung">Bemerkung (freiwillig)</label>
+                <input id="bemerkung" name="bemerkung" type="text" maxlength="200" autocomplete="off">
+              </div>
+              <p id="form-fehler" class="field__error" role="alert" hidden></p>
+              <div class="actions">
+                <button type="submit" id="speichern" class="btn btn--primary">Eintrag speichern</button>
+                <button type="button" id="abbrechen" class="btn btn--secondary" hidden>Bearbeiten abbrechen</button>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <div class="workspace__main">
+          <div class="list-head">
+            <h3>Wochen im Monat</h3>
+            <a id="druck-link" class="btn btn--secondary" href="druck.html">Monatsbogen drucken</a>
+          </div>
+          <div id="wochen" class="weeks"></div>
+          <p id="leer" class="muted" hidden>Noch keine Einträge in diesem Monat.</p>
+
+          <details class="log">
+            <summary>Änderungsprotokoll</summary>
+            <ul id="protokoll" class="log__list"></ul>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ansicht: Verwaltung (nur Leitung) -->
+    <div id="ansicht-verwaltung" class="app" hidden>
+      <h2>Verwaltung</h2>
+      <div class="workspace">
+        <section class="workspace__side" aria-labelledby="personen-titel">
+          <h3 id="personen-titel">Personen</h3>
+          <ul id="personen" class="persons"></ul>
+          <button type="button" id="person-neu" class="btn btn--primary">Neue Person anlegen</button>
+        </section>
+
+        <section id="person-panel" class="panel workspace__main" aria-labelledby="person-form-titel" hidden>
+          <h3 id="person-form-titel">Person</h3>
+          <form id="person-form" class="form" novalidate>
+            <div class="field-row">
+              <div class="field">
+                <label for="p-name">Name</label>
+                <input id="p-name" type="text" autocomplete="off" required>
+              </div>
+              <div class="field">
+                <label for="p-benutzername">Benutzername</label>
+                <input id="p-benutzername" type="text" autocomplete="off" autocapitalize="none" required>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="p-passwort">Passwort</label>
+                <input id="p-passwort" type="password" autocomplete="new-password" aria-describedby="p-passwort-hinweis">
+                <p id="p-passwort-hinweis" class="muted"></p>
+              </div>
+              <div class="field">
+                <label for="p-rolle">Rolle</label>
+                <select id="p-rolle">
+                  <option value="mitarbeiter">Mitarbeiter/in</option>
+                  <option value="admin">Leitung</option>
+                  <option value="traeger">Träger (nur lesen)</option>
+                </select>
+              </div>
+            </div>
+
+            <fieldset class="group">
+              <legend>Wochenstunden</legend>
+              <div class="field-row">
+                <div class="field">
+                  <label for="p-kern">Kernzeit pro Woche</label>
+                  <input id="p-kern" type="text" inputmode="numeric" placeholder="25:00" autocomplete="off" value="0:00">
+                </div>
+                <div class="field">
+                  <label for="p-verf">Verfügungszeit pro Woche</label>
+                  <input id="p-verf" type="text" inputmode="numeric" placeholder="2:00" autocomplete="off" value="0:00">
+                </div>
+              </div>
+              <p class="muted">Als Stunden:Minuten mit Doppelpunkt, z. B. 25:00 oder 2:30.</p>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Start</legend>
+              <div class="field-row">
+                <div class="field">
+                  <label for="p-start">Startdatum der Erfassung</label>
+                  <input id="p-start" type="date" required>
+                </div>
+                <div class="field">
+                  <label for="p-uebertrag">Startsaldo (Übertrag)</label>
+                  <input id="p-uebertrag" type="text" autocomplete="off" placeholder="+1:30">
+                </div>
+              </div>
+              <p class="muted">Änderungen an Stunden, Arbeitstagen und Start gelten rückwirkend ab dem Startdatum.</p>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Arbeitstage</legend>
+              <div id="tage-box" class="checks"></div>
+            </fieldset>
+
+            <fieldset class="group">
+              <legend>Dienstplan (feste Zeiten)</legend>
+              <p class="muted">Diese Zeiten werden jeden Arbeitstag automatisch als Kernzeit eingetragen. Zwei Abschnitte mit Lücke: Die Lücke gilt als Pause.</p>
+              <div id="dienstplan-felder" class="dp"></div>
+            </fieldset>
+
+            <p id="p-fehler" class="field__error" role="alert" hidden></p>
+            <div class="actions">
+              <button type="submit" id="p-speichern" class="btn btn--primary">Speichern</button>
+              <button type="button" id="p-abbrechen" class="btn btn--secondary">Abbrechen</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+
+    <!-- Ansicht: Konto -->
+    <div id="ansicht-konto" class="app" hidden>
+      <h2>Konto</h2>
+      <form id="passwort-form" class="panel form form--narrow" novalidate>
+        <h3>Passwort ändern</h3>
+        <div class="field">
+          <label for="pw-alt">Bisheriges Passwort</label>
+          <input id="pw-alt" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="pw-neu">Neues Passwort</label>
+          <input id="pw-neu" type="password" autocomplete="new-password" required aria-describedby="pw-hinweis">
+          <p id="pw-hinweis" class="muted">Mindestens 10 Zeichen.</p>
+        </div>
+        <p id="pw-fehler" class="field__error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="submit" class="btn btn--primary">Passwort ändern</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>Schulprojekt LF10a/LF11a · Alle Daten sind erfunden</p>
+    </div>
+  </footer>
+</body>
+</html>

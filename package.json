@@ -1,0 +1,12 @@
+{
+  "name": "kita-sonnenschein-zeiterfassung",
+  "version": "1.0.0",
+  "description": "Digitale Arbeitszeiterfassung für die Kita Sonnenschein (Schulprojekt, nur Beispieldaten)",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/start.js",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  }
+}

@@ -1,0 +1,203 @@
+/* =========================================================
+   components.css
+   Zuständigkeit: Aussehen einzelner Bausteine.
+   Ruhige Linie: eine Eckenrundung, keine Schatten, keine Verläufe.
+   Es gibt nur zwei Flächenarten: .panel (Eingabe, mit Rahmen) und
+   .panel--tint (Information, ohne Rahmen). Der Rest steht auf der Seite.
+   ========================================================= */
+
+.wordmark { font-weight: 700; }
+
+.panel {
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.panel--tint {
+  background: var(--color-tint);
+  border-color: transparent;
+}
+
+/* --- Kopfzeile: Werkzeuge ---------------------------------- */
+.user-box { display: flex; align-items: center; gap: var(--space-2); }
+
+.theme-switch { display: flex; align-items: center; gap: var(--space-1); }
+.theme-switch label { font-size: var(--text-s); color: var(--color-text-muted); }
+.theme-switch select { width: auto; font-size: var(--text-s); }
+
+/* --- Buttons ---------------------------------------------- */
+.btn {
+  font: inherit;
+  min-height: var(--touch);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--color-action);
+  cursor: pointer;
+}
+
+.btn--primary { background: var(--color-action); color: var(--color-on-action); }
+.btn--primary:hover { background: var(--color-action-hover); border-color: var(--color-action-hover); }
+
+.btn--secondary { background: transparent; color: var(--color-action); }
+.btn--secondary:hover { background: var(--color-tint); }
+
+/* Zeilenaktionen: leise, ohne Rahmen */
+.btn--small {
+  border-color: transparent;
+  padding: 0.25rem 0.5rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.btn--danger { background: transparent; color: var(--color-negative); }
+.btn--danger:hover { background: var(--color-tint); }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+/* --- Formulare ---------------------------------------------- */
+.form { display: grid; gap: var(--space-2); }
+
+.field { display: grid; gap: 0.25rem; align-content: start; }
+.field label { font-weight: 600; }
+.field--inline { grid-template-columns: auto 1fr; align-items: center; gap: var(--space-1); }
+
+input, select {
+  font: inherit;                /* mind. 16 px, verhindert Zoom auf iOS */
+  min-height: var(--touch);
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--color-control);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  width: 100%;
+}
+
+input[aria-invalid="true"] { border-color: var(--color-negative); }
+
+.field__error { color: var(--color-negative); font-weight: 600; }
+
+.status { min-height: 1.5rem; font-weight: 600; }
+
+/* --- Kennzahlen --------------------------------------------- */
+.saldo-big { font-size: var(--text-l); font-weight: 700; }
+.saldo-big--plus  { color: var(--color-positive); }
+.saldo-big--minus { color: var(--color-negative); }
+
+.summary { display: grid; gap: 0; }
+.summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: 0.375rem;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.summary dt { color: var(--color-text-muted); }
+.summary dd { font-weight: 600; }
+
+/* --- Einträge: eine Zeile pro Eintrag, getrennt durch Linien -- */
+.entries {
+  margin-top: var(--space-1);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.entry {
+  display: grid;
+  gap: 0.125rem;
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+/* Abwesenheit: leichte Hinterlegung, die Art steht zusätzlich als Text da */
+.entry--abwesend { background: var(--color-tint); padding-inline: var(--space-1); }
+
+.entry__head { display: flex; justify-content: space-between; gap: var(--space-1); font-weight: 600; }
+.entry__meta { color: var(--color-text-muted); }
+.entry__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+/* --- Protokoll ---------------------------------------------- */
+.log { border-top: var(--border-width) solid var(--color-border); padding-top: var(--space-1); }
+.log summary { cursor: pointer; font-weight: 600; min-height: var(--touch); display: flex; align-items: center; }
+.log__list { display: grid; gap: var(--space-1); margin-top: var(--space-1); }
+.log__list li { padding-bottom: var(--space-1); border-bottom: var(--border-width) solid var(--color-border); }
+
+/* --- Navigation ---------------------------------------------- */
+.nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.nav__btn {
+  font: inherit;
+  min-height: var(--touch);
+  padding: 0.25rem 0.75rem;
+  background: transparent;
+  color: var(--color-text);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+.nav__btn:hover { background: var(--color-tint); }
+.nav__btn[aria-current="page"] { border-bottom-color: var(--color-action); font-weight: 600; }
+
+/* Link im Aussehen eines Buttons */
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+.list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); }
+
+/* --- Wochen und Tage ------------------------------------------ */
+.weeks { display: grid; gap: var(--space-4); }
+.week { display: grid; gap: var(--space-1); }
+.week__sum {
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
+  font-weight: 600; font-variant-numeric: tabular-nums;
+  padding-bottom: var(--space-1); border-bottom: 2px solid var(--color-border);
+}
+.week__sum .plus  { color: var(--color-positive); }
+.week__sum .minus { color: var(--color-negative); }
+
+.days { display: grid; }
+.day { padding-block: var(--space-1); border-bottom: var(--border-width) solid var(--color-border); display: grid; gap: 0.125rem; }
+.day__head { display: flex; justify-content: space-between; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+.day__head h4 { font-size: var(--text-m); }
+.day .entries { margin-top: 0; border-top: 0; }
+.day .entry { border-bottom: 0; padding-block: 0.25rem; }
+.day .entry--abwesend { background: var(--color-tint); padding-inline: var(--space-1); border-radius: var(--radius); }
+
+.badge {
+  display: inline-block; padding: 0 0.5rem; margin-left: 0.25rem;
+  background: var(--color-tint); border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius); font-size: var(--text-s); font-weight: 400;
+}
+
+/* --- Verwaltung ---------------------------------------------- */
+.persons { display: grid; border-top: var(--border-width) solid var(--color-border); }
+.person {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-1);
+  padding-block: var(--space-1); border-bottom: var(--border-width) solid var(--color-border);
+}
+.person__name { font-weight: 600; }
+
+.group { border: var(--border-width) solid var(--color-border); border-radius: var(--radius); padding: var(--space-2); display: grid; gap: var(--space-1); margin: 0; min-width: 0; }
+.group legend { font-weight: 600; padding-inline: 0.25rem; }
+
+.checks { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.check { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--touch); }
+input[type="checkbox"] { width: 1.5rem; height: 1.5rem; min-height: 0; accent-color: var(--color-action); }
+
+.dp { display: grid; gap: var(--space-2); }
+.dp-tag { border: 0; padding: 0; margin: 0; min-width: 0; }
+.dp-tag legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
+.dp-raster { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1) var(--space-2); }
+@media (min-width: 600px) {
+  .dp-raster { grid-template-columns: repeat(4, 1fr); }
+}
+.dp-raster label { font-weight: 400; color: var(--color-text-muted); font-size: var(--text-s); }
+
+.form--narrow { max-width: 28rem; }
+
+/* Eintrag: ab 600 px stehen die Aktionen rechts neben dem Text */
+@media (min-width: 600px) {
+  .day .entry { grid-template-columns: 1fr auto; column-gap: var(--space-2); align-items: center; }
+  .day .entry .entry__head,
+  .day .entry .entry__meta { grid-column: 1; }
+  .day .entry .entry__actions { grid-column: 2; grid-row: 1 / span 2; }
+}

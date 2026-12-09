@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arbeitszeitbogen – Kita Sonnenschein</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/druck.css">
+  <script src="js/theme.js"></script>
+  <script src="js/util.js" defer></script>
+  <script src="js/druck.js" defer></script>
+</head>
+<body>
+  <main class="bogen-seite">
+    <div class="werkzeuge">
+      <a class="btn btn--secondary" href="/">‹ Zurück zur App</a>
+      <button type="button" id="drucken" class="btn btn--primary">Drucken</button>
+    </div>
+    <p id="status" class="status" role="status"></p>
+
+    <div id="bogen" hidden>
+      <h1 id="titel"></h1>
+      <dl class="kopf">
+        <div><dt>Name</dt><dd id="k-name"></dd></div>
+        <div><dt>Wöchentliche Arbeitszeit</dt><dd id="k-woche"></dd></div>
+        <div><dt>Übertrag Vormonat</dt><dd id="k-uebertrag"></dd></div>
+      </dl>
+      <div class="tabelle-box">
+        <table class="bogen">
+          <caption class="sr-only">Arbeitszeiten je Woche mit Soll, Ist und Differenz</caption>
+          <thead id="kopfzeile"></thead>
+          <tbody id="zeilen"></tbody>
+        </table>
+      </div>
+      <dl class="fuss">
+        <div><dt>Soll im Monat</dt><dd id="f-soll"></dd></div>
+        <div><dt>Ist im Monat</dt><dd id="f-ist"></dd></div>
+        <div><dt>Saldo im Monat</dt><dd id="f-saldo"></dd></div>
+        <div><dt>Gesamtstand (mit Übertrag)</dt><dd id="f-gesamt"></dd></div>
+      </dl>
+      <p class="muted klein">Stunden und Minuten (Std:Min). Die Pause ist bei mehr als 6 Std. Kernzeit abgezogen. Erstellt aus den Daten der App.</p>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,4 @@
+kita.db
+kita.db-wal
+kita.db-shm
+node_modules/

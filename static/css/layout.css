@@ -1,0 +1,123 @@
+/* =========================================================
+   layout.css
+   Zuständigkeit: Seitenstruktur und Breakpoints. Mobile first.
+
+   Basis    (<600px)   1 Spalte, alles untereinander
+   >=600px             Kennzahlen 2-spaltig
+   >=900px             2 Spalten: links Stand + Formular, rechts Einträge
+   >=1200px            breiterer Container
+   ========================================================= */
+
+.skip-link {
+  position: absolute;
+  left: var(--space-1);
+  top: -4rem;
+  background: var(--color-text);
+  color: var(--color-bg);
+  padding: var(--space-1) var(--space-2);
+  z-index: 10;
+}
+.skip-link:focus { top: var(--space-1); }
+
+.container {
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding-inline: var(--space-2);
+}
+
+/* --- Kopfzeile -------------------------------------------- */
+.site-header {
+  background: var(--color-surface);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.site-header__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* --- Inhalt ----------------------------------------------- */
+main {
+  padding-block: var(--space-3) var(--space-5);
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.page-head {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.app {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.month-nav {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.workspace,
+.workspace__side,
+.workspace__main {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.site-footer {
+  border-top: var(--border-width) solid var(--color-border);
+  padding-block: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-s);
+}
+
+@media (min-width: 600px) {
+  .container { padding-inline: var(--space-3); }
+
+  .summary {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-4);
+  }
+}
+
+@media (min-width: 900px) {
+  .container { max-width: 70rem; }
+
+  /* Der Stand steht jetzt in der schmalen Seitenspalte: wieder einspaltig */
+  .summary { grid-template-columns: 1fr; }
+
+  .workspace {
+    grid-template-columns: minmax(20rem, 24rem) 1fr;
+    gap: var(--space-5);
+    align-items: start;
+  }
+}
+
+@media (min-width: 1200px) {
+  .container { max-width: 78rem; }
+}

@@ -1,0 +1,54 @@
+/* =========================================================
+   base.css
+   Zuständigkeit: Reset, Grundtypografie, Fokus.
+   Werte kommen ausschließlich aus tokens.css.
+   ========================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body, h1, h2, h3, h4, p, ul, dl, dd { margin: 0; }
+ul { padding: 0; list-style: none; }
+
+[hidden] { display: none !important; }
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-m);   /* folgt der Schriftgröße des Nutzers */
+  line-height: 1.5;
+}
+
+h1, h2, h3, h4 { line-height: 1.25; font-weight: 600; }
+h1 { font-size: var(--text-xl); }
+h2 { font-size: var(--text-l); }
+h3, h4 { font-size: var(--text-m); }
+
+.muted { color: var(--color-text-muted); }
+
+/* Gleich breite Ziffern: Zeiten und Salden stehen sauber untereinander */
+dd, .entry__head, .saldo-big { font-variant-numeric: tabular-nums; }
+
+/* Sichtbarer Fokus für alle bedienbaren Elemente */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+main:focus { outline: none; } /* Sprungziel, kein bedienbares Element */
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* Nur für Screenreader sichtbar */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}

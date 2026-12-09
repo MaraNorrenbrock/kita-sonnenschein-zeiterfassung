@@ -1,0 +1,93 @@
+/* =========================================================
+   tokens.css
+   Zuständigkeit: ausschließlich Design-Tokens. Keine Regeln für Elemente.
+
+   Ebene 1 – Primitive (--p-*): die Rohwerte der Palette, ohne Bedeutung.
+   Ebene 2 – Semantische Tokens (--color-*, --space-*, ...): beschreiben
+             die Verwendung. Nur diese Ebene wird in den anderen
+             CSS-Dateien benutzt.
+
+   Hell/Dunkel: light-dark() wählt je nach color-scheme den Wert.
+   Standard folgt dem System (color-scheme: light dark). Der Schalter in der
+   Kopfzeile setzt data-theme="light" oder "dark" und überschreibt das.
+   Ein Farbwert steht dadurch nur einmal im Code, nicht in zwei Blöcken.
+   ========================================================= */
+
+:root {
+  /* --- Ebene 1: Primitive ---------------------------------- */
+  --p-n-0:   #FFFFFF;
+  --p-n-50:  #F6F7F6;
+  --p-n-75:  #E8EDED;
+  --p-n-100: #EEF1F0;
+  --p-n-200: #D5DBDA;
+  --p-n-300: #A9B6B8;
+  --p-n-400: #8A9A9D;
+  --p-n-500: #6B7A7D;
+  --p-n-600: #4A585B;
+  --p-n-700: #34403F;
+  --p-n-800: #232D2F;
+  --p-n-850: #1A2224;
+  --p-n-900: #121819;
+  --p-n-950: #1B2325;
+
+  --p-teal-200: #A5DDE3;
+  --p-teal-300: #7CCBD3;
+  --p-teal-700: #0E5A62;
+  --p-teal-800: #0A444B;
+  --p-teal-900: #0B1F22;
+
+  --p-green-300: #6FD08C;
+  --p-green-700: #1B6B3A;
+  --p-red-300:   #FF9A8E;
+  --p-red-700:   #A12B20;
+  --p-blue-300:  #8AB4F8;
+  --p-blue-700:  #0B57D0;
+
+  /* --- Ebene 2: Semantische Tokens ------------------------- */
+  color-scheme: light dark;
+
+  /* Flächen */
+  --color-bg:      light-dark(var(--p-n-50),  var(--p-n-900));
+  --color-surface: light-dark(var(--p-n-0),   var(--p-n-850));
+  --color-tint:    light-dark(var(--p-n-100), var(--p-n-800));
+
+  /* Text */
+  --color-text:       light-dark(var(--p-n-950), var(--p-n-75));
+  --color-text-muted: light-dark(var(--p-n-600), var(--p-n-300));
+
+  /* Linien */
+  --color-border:  light-dark(var(--p-n-200), var(--p-n-700)); /* Trennlinien */
+  --color-control: light-dark(var(--p-n-500), var(--p-n-400)); /* Feldrahmen, mind. 3:1 */
+
+  /* Aktion */
+  --color-action:       light-dark(var(--p-teal-700), var(--p-teal-300));
+  --color-action-hover: light-dark(var(--p-teal-800), var(--p-teal-200));
+  --color-on-action:    light-dark(var(--p-n-0),      var(--p-teal-900));
+
+  /* Zustände */
+  --color-positive: light-dark(var(--p-green-700), var(--p-green-300));
+  --color-negative: light-dark(var(--p-red-700),   var(--p-red-300));
+  --color-focus:    light-dark(var(--p-blue-700),  var(--p-blue-300));
+
+  /* Typografie */
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-s:  0.875rem;
+  --text-m:  1rem;
+  --text-l:  1.25rem;
+  --text-xl: clamp(1.5rem, 2vw + 1rem, 2rem);
+
+  /* Abstände */
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --space-5: 3rem;
+
+  /* Form */
+  --radius: 0.375rem;
+  --border-width: 1px;
+  --touch: 2.75rem; /* Mindestgröße Bedienelemente (44 px) */
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
