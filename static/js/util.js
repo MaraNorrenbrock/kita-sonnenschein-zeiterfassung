@@ -15,14 +15,11 @@ const ARTEN = {
 const ABWESEND = ["urlaub", "krank", "feiertag", "entlastung", "ausgleich"];
 const ROLLEN = { mitarbeiter: "Mitarbeiter/in", admin: "Leitung", traeger: "Träger" };
 
-function heuteMonat() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function heuteIso() {
-  return `${heuteMonat()}-${String(new Date().getDate()).padStart(2, "0")}`;
-}
+/* "Heute" immer in deutscher Zeit, egal wie das Gerät eingestellt ist. */
+const BERLIN_TAG = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }); // 2026-12-10
+const heuteIso = () => BERLIN_TAG.format(new Date());
+const heuteMonat = () => heuteIso().slice(0, 7);
+const zwei = (n) => String(n).padStart(2, "0");
 
 function iso(text) {
   const [j, m, t] = text.split("-").map(Number);
@@ -36,6 +33,48 @@ function datumKurz(text) {
 function datumTM(text) {
   return iso(text).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
 }
+
+/* ---------- Eingabe in deutschem Format ----------
+   Datum: TT.MM.JJJJ. Uhrzeit: 24-Stunden-Uhr. Die Felder sind Textfelder, weil die Anzeige von
+   Datums- und Zeitfeldern sonst von der Spracheinstellung des Geräts abhängt (12/08/2026, AM/PM). */
+const datumAnzeige = (isoText) => `${isoText.slice(8)}.${isoText.slice(5, 7)}.${isoText.slice(0, 4)}`;
+
+/* Erlaubt 8, 8:30, 8.30, 8,30, 830, 0830 und gibt "08:30" zurück, sonst null.
+   Punkt und Komma sind hier erlaubt, weil auf den Papierbögen "13.30" steht. */
+function normUhrzeit(text) {
+  const t = String(text).trim().replace(/\s*uhr$/i, "");
+  const m = /^(\d{1,2})(?:[:.,](\d{2}))?$/.exec(t) || /^(\d{1,2})(\d{2})$/.exec(t);
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2] || 0);
+  return h > 23 || min > 59 ? null : `${zwei(h)}:${zwei(min)}`;
+}
+
+/* Erlaubt 08.12.2026, 8.12.26, 8.12. (aktuelles Jahr) und 2026-12-08. Gibt JJJJ-MM-TT oder null zurück. */
+function normDatum(text) {
+  const t = String(text).trim();
+  let j, m, d, x;
+  if ((x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t))) [j, m, d] = x.slice(1).map(Number);
+  else if ((x = /^(\d{1,2})\.(\d{1,2})\.?(\d{4}|\d{2})?$/.exec(t))) {
+    d = Number(x[1]); m = Number(x[2]);
+    j = x[3] ? (x[3].length === 2 ? 2000 + Number(x[3]) : Number(x[3])) : Number(heuteIso().slice(0, 4));
+  } else return null;
+  const probe = new Date(Date.UTC(j, m - 1, d));
+  const echt = probe.getUTCFullYear() === j && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d;
+  return echt ? `${j}-${zwei(m)}-${zwei(d)}` : null;
+}
+
+/* Beim Verlassen eines Feldes wird die Eingabe ordentlich geschrieben (830 -> 08:30). */
+document.addEventListener("focusout", (e) => {
+  const feld = e.target;
+  if (!(feld instanceof HTMLInputElement) || !feld.value.trim()) return;
+  if (feld.classList.contains("zeit-feld")) {
+    const n = normUhrzeit(feld.value);
+    if (n) feld.value = n;
+  } else if (feld.classList.contains("datum-feld")) {
+    const n = normDatum(feld.value);
+    if (n) { feld.value = datumAnzeige(n); feld.dispatchEvent(new Event("input", { bubbles: true })); }
+  }
+});
 
 /* Stunden:Minuten. Immer mit Doppelpunkt, nie als Dezimalzahl. */
 function hm(min) {

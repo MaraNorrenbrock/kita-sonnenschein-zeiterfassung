@@ -30,12 +30,16 @@ class ApiFehler extends Error {
   }
 }
 
-/* Die Uhr ist austauschbar, damit Tests ein festes "heute" setzen können. */
-const uhr = { heute: () => lokalIso(new Date()) };
+/* Deutsche Zeit (mit Sommer- und Winterzeit), egal in welcher Zeitzone der Rechner steht.
+   Ergebnis: "2026-12-10 08:11:17" */
+const BERLIN = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+const jetztBerlin = () => BERLIN.format(new Date()).replace(" ", "T"); // "2026-12-10T08:11:17"
 
-function lokalIso(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+/* Die Uhr ist austauschbar, damit Tests ein festes "heute" setzen können. */
+const uhr = { heute: () => jetztBerlin().slice(0, 10) };
 
 /* ---------- Datum ---------- */
 function datum(isoText) {
@@ -155,7 +159,7 @@ function tageswerte(user, zeilen) {
 
 module.exports = {
   ARBEIT, GUTSCHRIFT, FREI, ABWESEND, ARTEN, ERSETZEND, ART_TEXT, ROLLEN, ROLLEN_TEXT, TAGE_KURZ,
-  ApiFehler, uhr, lokalIso, datum, iso, plusTage, wochentag, datumDe, maxD, minD, gueltigesDatum,
+  ApiFehler, uhr, jetztBerlin, datum, iso, plusTage, wochentag, datumDe, maxD, minD, gueltigesDatum,
   kalenderwoche, monatGrenzen, minuten, hm, parseDauer, ostern, feiertage, sollWoche, tagessoll,
   istArbeitstag, pausenabzug, dauerEintrag, tageswerte,
 };

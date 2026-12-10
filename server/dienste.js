@@ -26,13 +26,6 @@ function erzeugeDienste(db) {
 
   const heute = () => R.datum(R.uhr.heute());
 
-  /* Zeitpunkt in Ortszeit ohne Zeitzone, so zeigt ihn die Oberfläche richtig an. */
-  function jetztLokal() {
-    const n = new Date();
-    const z = (x) => String(x).padStart(2, "0");
-    return `${R.lokalIso(n)}T${z(n.getHours())}:${z(n.getMinutes())}:${z(n.getSeconds())}`;
-  }
-
   /* ---------- Rechnen ---------- */
   function eintraegeNachTag(userId, von, bis) {
     const nach = new Map();
@@ -186,7 +179,7 @@ function erzeugeDienste(db) {
 
   function protokolliere(userId, eintragId, aktion, vonName, alt = null, neu = null) {
     lauf("INSERT INTO log (user_id, eintrag_id, zeitpunkt, von_name, aktion, alt, neu) VALUES (?,?,?,?,?,?,?)",
-      userId, eintragId, jetztLokal(), vonName, aktion, alt, neu);
+      userId, eintragId, R.jetztBerlin(), vonName, aktion, alt, neu);
   }
 
   /* Überschneidungen und Abwesenheiten prüfen. Gibt die Dienstplan-Einträge zurück, die der

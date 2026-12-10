@@ -35,7 +35,12 @@ function baueFormular() {
         const l = neu("label", `${s}. ${art}`);
         l.htmlFor = id;
         const eingabe = document.createElement("input");
-        eingabe.type = "time";
+        eingabe.type = "text"; // deutsche 24-Stunden-Eingabe statt Browser-Zeitfeld
+        eingabe.className = "zeit-feld";
+        eingabe.inputMode = "numeric";
+        eingabe.placeholder = "08:00";
+        eingabe.maxLength = 5;
+        eingabe.autocomplete = "off";
         eingabe.id = id;
         feld.append(l, eingabe);
         raster.append(feld);
@@ -54,7 +59,7 @@ function leeresFormular(neuePerson) {
   verw.bearbeiteId = null;
   $("person-form").reset();
   $("p-benutzername").disabled = !neuePerson;
-  $("p-start").value = heuteIso();
+  $("p-start").value = datumAnzeige(heuteIso());
   $("p-uebertrag").value = "0:00";
   for (let i = 0; i < 5; i++) $(`tag-${i}`).checked = true;
   dienstplanSichtbarkeit();
@@ -87,7 +92,7 @@ async function bearbeitePerson(id) {
     $("p-kern").value = p.kern_woche;
     $("p-verf").value = p.verfuegung_woche;
     $("p-uebertrag").value = p.uebertrag_start;
-    $("p-start").value = p.start_datum;
+    $("p-start").value = datumAnzeige(p.start_datum);
     for (let i = 0; i < 5; i++) $(`tag-${i}`).checked = p.arbeitstage.includes(i);
     const zaehler = {};
     for (const z of p.dienstplan) {
@@ -131,30 +136,37 @@ async function ladeVerwaltung() {
   }
 }
 
+/* Liest das Formular. Bei falscher Eingabe wird { fehler, feld } geworfen. */
 function sammlePerson() {
+  const start = normDatum($("p-start").value);
+  if (!start) throw { fehler: "Bitte geben Sie das Startdatum so ein: 01.11.2026.", feld: "start_datum" };
   const arbeitstage = [];
   const dienstplan = [];
   for (let i = 0; i < 5; i++) {
     if (!$(`tag-${i}`).checked) continue;
     arbeitstage.push(i);
     for (let s = 1; s <= SEGMENTE; s++) {
-      const von = $(`dp-${i}-${s}-von`).value;
-      const bis = $(`dp-${i}-${s}-bis`).value;
-      if (von || bis) dienstplan.push({ wochentag: i, von: von || null, bis: bis || null });
+      const vonId = `dp-${i}-${s}-von`, bisId = `dp-${i}-${s}-bis`;
+      const roh = [$(vonId).value.trim(), $(bisId).value.trim()];
+      if (!roh[0] && !roh[1]) continue;
+      const [von, bis] = roh.map(normUhrzeit);
+      const falsch = !von ? vonId : !bis ? bisId : null;
+      if (falsch) throw { fehler: `Dienstplan ${TAGE[i]}: Bitte Von und Bis so eingeben: 08:00 (24-Stunden-Uhr).`, feld: falsch };
+      dienstplan.push({ wochentag: i, von, bis });
     }
   }
   return {
     name: $("p-name").value, benutzername: $("p-benutzername").value, passwort: $("p-passwort").value,
     rolle: $("p-rolle").value, kern_woche: $("p-kern").value, verfuegung_woche: $("p-verf").value,
-    uebertrag_start: $("p-uebertrag").value, start_datum: $("p-start").value, arbeitstage, dienstplan,
+    uebertrag_start: $("p-uebertrag").value, start_datum: start, arbeitstage, dienstplan,
   };
 }
 
 async function speicherePerson(ereignis) {
   ereignis.preventDefault();
   fehlerZuruecksetzen("person-form", "p-fehler");
-  const daten = sammlePerson();
   try {
+    const daten = sammlePerson();
     const neuAngelegt = !verw.bearbeiteId;
     const p = neuAngelegt ? await api("POST", "/api/users", daten) : await api("PUT", `/api/users/${verw.bearbeiteId}`, daten);
     $("person-panel").hidden = true;

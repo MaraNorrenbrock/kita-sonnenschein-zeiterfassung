@@ -76,7 +76,7 @@ function zeigeSaldo(blatt) {
     liste.append(zeile);
   }
   $("saldo-hinweis").textContent =
-    `Gerechnet bis ${iso(s.stichtag).toLocaleDateString("de-DE")}. Ein Tag zählt, sobald Sie etwas für ihn eintragen oder der Dienstplan ihn füllt.`;
+    `Gerechnet bis ${datumAnzeige(s.stichtag)}. Ein Tag zählt, sobald Sie etwas für ihn eintragen oder der Dienstplan ihn füllt.`;
 }
 
 function zeigeWochen(blatt) {
@@ -152,9 +152,9 @@ function zeigeProtokoll(zeilen) {
   ul.replaceChildren();
   if (zeilen.length === 0) ul.append(neu("li", "Noch keine Änderungen."));
   for (const z of zeilen) {
-    const zeit = new Date(z.zeitpunkt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+    const [tag, uhrzeit] = z.zeitpunkt.split("T"); // deutsche Zeit, so gespeichert
     const li = neu("li");
-    li.append(neu("p", `${zeit} Uhr, ${z.von_name}: ${z.aktion}.`));
+    li.append(neu("p", `${datumAnzeige(tag)}, ${uhrzeit.slice(0, 5)} Uhr, ${z.von_name}: ${z.aktion}.`));
     if (z.alt) li.append(neu("p", `Vorher: ${z.alt}`, "muted"));
     if (z.neu) li.append(neu("p", `Nachher: ${z.neu}`, "muted"));
     ul.append(li);
@@ -175,10 +175,20 @@ function abwesenheitHinweis() {
     : `Es wird automatisch das Tagessoll von ${soll} gutgeschrieben. Die Dienstplanzeit des Tages wird ersetzt.`;
 }
 
+/* Zeigt unter dem Datum den Wochentag, damit man sofort sieht, ob es stimmt. */
+function datumHilfe() {
+  const text = $("datum").value.trim();
+  const n = normDatum(text);
+  $("datum-hilfe").textContent = !text ? ""
+    : n ? iso(n).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })
+      : "Bitte so schreiben: 08.12.2026";
+}
+
 function formularZuruecksetzen() {
   zeiten.bearbeiteId = null;
   $("eintrag-form").reset();
-  $("datum").value = zeiten.monat === heuteMonat() ? heuteIso() : `${zeiten.monat}-01`;
+  $("datum").value = datumAnzeige(zeiten.monat === heuteMonat() ? heuteIso() : `${zeiten.monat}-01`);
+  datumHilfe();
   $("form-titel").textContent = "Zeit eintragen";
   $("speichern").textContent = "Eintrag speichern";
   $("abbrechen").hidden = true;
@@ -188,7 +198,8 @@ function formularZuruecksetzen() {
 
 function bearbeiten(e) {
   zeiten.bearbeiteId = e.id;
-  $("datum").value = e.datum;
+  $("datum").value = datumAnzeige(e.datum);
+  datumHilfe();
   $("art").value = e.art;
   $("von").value = e.von || "";
   $("bis").value = e.bis || "";
@@ -206,11 +217,14 @@ function bearbeiten(e) {
 async function speichern(ereignis) {
   ereignis.preventDefault();
   fehlerZuruecksetzen("eintrag-form", "form-fehler");
-  const daten = {
-    datum: $("datum").value, art: $("art").value,
-    von: $("von").value || null, bis: $("bis").value || null, bemerkung: $("bemerkung").value,
-  };
-  if (ABWESEND.includes(daten.art)) { daten.von = null; daten.bis = null; }
+  const daten = { datum: normDatum($("datum").value), art: $("art").value, von: null, bis: null, bemerkung: $("bemerkung").value };
+  if (!daten.datum) return zeigeFormFehler("form-fehler", { fehler: "Bitte geben Sie das Datum so ein: 08.12.2026.", feld: "datum" });
+  if (!ABWESEND.includes(daten.art)) {
+    daten.von = normUhrzeit($("von").value);
+    daten.bis = normUhrzeit($("bis").value);
+    if (!daten.von) return zeigeFormFehler("form-fehler", { fehler: "Bitte geben Sie die Startzeit so ein: 08:30 (24-Stunden-Uhr).", feld: "von" });
+    if (!daten.bis) return zeigeFormFehler("form-fehler", { fehler: "Bitte geben Sie die Endzeit so ein: 13:00 (24-Stunden-Uhr).", feld: "bis" });
+  }
   try {
     const bearbeitet = Boolean(zeiten.bearbeiteId);
     if (bearbeitet) await api("PUT", `/api/entries/${zeiten.bearbeiteId}`, daten);
@@ -226,7 +240,7 @@ async function speichern(ereignis) {
 }
 
 async function loescheEintrag(e) {
-  const tag = iso(e.datum).toLocaleDateString("de-DE");
+  const tag = datumAnzeige(e.datum);
   if (!confirm(`Eintrag vom ${tag} (${ARTEN[e.art]}) wirklich löschen? Die Löschung bleibt im Änderungsprotokoll sichtbar.`)) return;
   try {
     await api("DELETE", `/api/entries/${e.id}`);
@@ -251,6 +265,7 @@ function bindeZeiten() {
   $("eintrag-form").addEventListener("submit", speichern);
   $("abbrechen").addEventListener("click", () => { formularZuruecksetzen(); meldung("Bearbeiten abgebrochen."); });
   $("art").addEventListener("change", abwesenheitHinweis);
+  $("datum").addEventListener("input", datumHilfe);
   $("monat-zurueck").addEventListener("click", () => monatWechseln(-1));
   $("monat-vor").addEventListener("click", () => monatWechseln(1));
   $("person").addEventListener("change", (e) => { zeiten.person = e.target.value; formularZuruecksetzen(); ladeZeiten(); });

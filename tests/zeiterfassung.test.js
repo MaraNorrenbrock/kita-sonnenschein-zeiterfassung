@@ -10,6 +10,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const vm = require("node:vm");
 const R = require("../server/rechnen");
 const { erstelleServer, MAX_FEHLVERSUCHE } = require("../server/app");
 const { hashSync } = require("../server/passwort");
@@ -47,13 +48,14 @@ class Client {
   delete(pfad) { return this.anfrage("DELETE", pfad); }
 }
 
-/* Frischer Server mit leerer Datenbank für jeden Test, "heute" ist der 01.06.2026. */
-async function umgebung(t) {
+/* Frischer Server für jeden Test. Ohne Beispieldaten ist "heute" der 01.06.2026,
+   mit Beispieldaten der 08.12.2026. */
+async function umgebung(t, mitBeispieldaten = false) {
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "kita-"));
-  const app = erstelleServer({ dbPfad: path.join(ordner, "test.db"), mitBeispieldaten: false });
+  const app = erstelleServer({ dbPfad: path.join(ordner, "test.db"), mitBeispieldaten });
   await new Promise((ok) => app.server.listen(0, "127.0.0.1", ok));
   const basis = `http://127.0.0.1:${app.server.address().port}`;
-  R.uhr.heute = () => "2026-06-01";
+  R.uhr.heute = () => (mitBeispieldaten ? "2026-12-08" : "2026-06-01");
   t.after(async () => {
     R.uhr.heute = ORIGINAL_HEUTE;
     await app.schliesse();
@@ -73,9 +75,9 @@ async function umgebung(t) {
       return id;
     },
     client: () => new Client(basis),
-    async login(bn) {
+    async login(bn, pw = PASSWORT) {
       const c = new Client(basis);
-      assert.equal((await c.post("/api/session", { benutzername: bn, passwort: PASSWORT })).status, 201);
+      assert.equal((await c.post("/api/session", { benutzername: bn, passwort: pw })).status, 201);
       return c;
     },
     async eintrag(c, datum, von, bis, art = "kern", erwartet = 201, extra = {}) {
@@ -361,4 +363,89 @@ test("16 gleichzeitige Nutzer (A15)", async (t) => {
   }));
   const n = env.app.db.prepare("SELECT COUNT(*) AS n FROM eintraege WHERE art='kern' AND quelle='manuell'").get().n;
   assert.equal(n, 16 * 5);
+});
+
+/* ---------- Deutsche Zeit und deutsche Eingabe ---------- */
+test("Deutsche Zeit: Datum und Uhrzeit kommen aus Europe/Berlin", () => {
+  assert.match(R.jetztBerlin(), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
+  assert.equal(ORIGINAL_HEUTE(), R.jetztBerlin().slice(0, 10));
+});
+
+/* Die Eingabe-Hilfen der Oberfläche laufen im Browser, hier werden sie ohne Browser geprüft. */
+function ladeUtil() {
+  const code = fs.readFileSync(path.join(__dirname, "..", "static", "js", "util.js"), "utf8");
+  const kontext = { document: { addEventListener() {} }, HTMLInputElement: class {}, Event: class {}, Intl, Date };
+  return vm.runInNewContext(`${code}\n({ normUhrzeit, normDatum, datumAnzeige, heuteIso })`, kontext);
+}
+
+test("Uhrzeit-Eingabe: 24-Stunden-Uhr, kurze und handgeschriebene Formen", () => {
+  const { normUhrzeit } = ladeUtil();
+  for (const [eingabe, erwartet] of [["8", "08:00"], ["8:30", "08:30"], ["8.30", "08:30"], ["8,30", "08:30"],
+    ["830", "08:30"], ["0830", "08:30"], ["13.30", "13:30"], ["13", "13:00"], ["13 Uhr", "13:00"], [" 17:05 ", "17:05"]]) {
+    assert.equal(normUhrzeit(eingabe), erwartet, eingabe);
+  }
+  for (const falsch of ["", "abc", "24:00", "8:5", "1360", "8:75", "25"]) assert.equal(normUhrzeit(falsch), null, falsch);
+});
+
+test("Datums-Eingabe: TT.MM.JJJJ, Tag zuerst", () => {
+  const { normDatum, datumAnzeige, heuteIso } = ladeUtil();
+  assert.equal(normDatum("08.12.2026"), "2026-12-08");
+  assert.equal(normDatum("8.12.26"), "2026-12-08");
+  assert.equal(normDatum("2026-12-08"), "2026-12-08");
+  assert.equal(normDatum("8.12."), `${heuteIso().slice(0, 4)}-12-08`); // Jahr ergänzt
+  for (const falsch of ["", "31.02.2026", "12/08/2026", "32.1.2026", "abc", "8-12-2026"]) assert.equal(normDatum(falsch), null, falsch);
+  assert.equal(datumAnzeige("2026-12-08"), "08.12.2026");
+});
+
+/* ---------- Beispieldaten ---------- */
+test("Beispieldaten: 13 Personen, Annas Zahlen, keine Überschneidungen, alle Konten laufen", async (t) => {
+  const env = await umgebung(t, true);
+  const chef = await env.login("leitung", "demo-leitung-2026");
+  const personen = (await chef.get("/api/users")).json;
+  assert.equal(personen.length, 13);
+  assert.deepEqual(["admin", "mitarbeiter", "traeger"].map((r) => personen.filter((p) => p.rolle === r).length), [1, 11, 1]);
+
+  const anna = (await env.blatt(chef, "2026-11", personen.find((p) => p.name === "Anna Beispiel").id)).saldo;
+  assert.deepEqual([anna.soll_min, anna.ist_min, anna.saldo_min, anna.gesamt_min], [6804, 6918, 114, 204]); // 113:24, 115:18, +1:54, +3:24
+
+  const gesamt = [];
+  for (const p of personen.filter((x) => x.rolle !== "traeger")) {
+    for (const monat of ["2026-11", "2026-12"]) {
+      const b = await env.blatt(chef, monat, p.id);
+      assert.equal(b.wochen.reduce((s, w) => s + w.saldo_min, 0), b.saldo.saldo_min, `${p.name} ${monat}`);
+    }
+    gesamt.push((await env.blatt(chef, "2026-12", p.id)).saldo.gesamt_min);
+  }
+  assert.ok(gesamt.some((x) => x > 0) && gesamt.some((x) => x < 0), "Plus und Minus kommen vor");
+  assert.ok(gesamt.some((x) => x > 40 * 60), "ein Fall über 40 Plusstunden");
+
+  const ueberschneidungen = env.app.db.prepare(`SELECT COUNT(*) AS n FROM eintraege a JOIN eintraege b
+    ON a.user_id=b.user_id AND a.datum=b.datum AND a.id<b.id AND a.von IS NOT NULL AND b.von IS NOT NULL
+    AND a.von<b.bis AND b.von<a.bis`).get().n;
+  assert.equal(ueberschneidungen, 0);
+
+  const abwesenheitOhneArbeitstag = env.app.db.prepare("SELECT e.datum, u.arbeitstage FROM eintraege e JOIN users u ON u.id=e.user_id "
+    + "WHERE e.art IN ('urlaub','krank','feiertag','entlastung','ausgleich')").all()
+    .filter((e) => !e.arbeitstage.includes(String(R.wochentag(R.datum(e.datum)))));
+  assert.deepEqual(abwesenheitOhneArbeitstag, []);
+
+  for (const bn of ["anna", "traeger", "clara", "gerd", "ines"]) {
+    const pw = { anna: "demo-anna-2026", traeger: "demo-traeger-2026" }[bn] || "demo-team-2026";
+    assert.equal((await env.client().post("/api/session", { benutzername: bn, passwort: pw })).status, 201, bn);
+  }
+});
+
+test("Beispieldaten: Teilzeit mit 4 Tagen und ungleiche Tage rechnen richtig", async (t) => {
+  const env = await umgebung(t, true);
+  const chef = await env.login("leitung", "demo-leitung-2026");
+  const id = async (name) => (await chef.get("/api/users")).json.find((p) => p.name === name).id;
+  const emma = await env.blatt(chef, "2026-11", await id("Emma Probe"));
+  assert.equal(emma.person.tagessoll_min, 330);   // (20:00 + 2:00) / 4 = 5:30
+  const fatma = await env.blatt(chef, "2026-11", await id("Fatma Demo"));
+  assert.equal(fatma.person.tagessoll_min, 360);  // (22:00 + 2:00) / 4 = 6:00
+  const montag = fatma.wochen.flatMap((w) => w.tage).find((x) => x.datum === "2026-11-02");
+  assert.equal(montag.ist_min, 480);               // 08:00-12:00 + 13:00-17:00, die Lücke ist die Pause
+  assert.equal(montag.pause_min, 0);
+  const gerd = await env.blatt(chef, "2026-11", await id("Gerd Muster"));
+  assert.ok(gerd.saldo.uebertrag_min >= 42 * 60);
 });

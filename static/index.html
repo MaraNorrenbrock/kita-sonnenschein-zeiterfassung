@@ -98,36 +98,44 @@
           <section id="eintrag-panel" aria-labelledby="form-titel" class="panel">
             <h3 id="form-titel">Zeit eintragen</h3>
             <form id="eintrag-form" class="form" novalidate>
+              <p class="muted">Die festen Zeiten stehen schon im Dienstplan. Hier tragen Sie Verfügungszeit, Abweichungen und Abwesenheit ein.</p>
               <div class="field">
-                <label for="datum">Datum</label>
-                <input id="datum" name="datum" type="date" required>
-              </div>
-              <div class="field">
-                <label for="art">Art</label>
+                <label for="art">Was möchten Sie eintragen?</label>
                 <select id="art" name="art" required>
-                  <optgroup label="Arbeitszeit">
-                    <option value="kern">Kernzeit am Kind</option>
-                    <option value="verfuegung">Verfügungszeit</option>
+                  <optgroup label="Gearbeitet">
+                    <option value="verfuegung" selected>Verfügungszeit (Vorbereitung)</option>
+                    <option value="kern">Kernzeit (nur bei Abweichung)</option>
                     <option value="fortbildung">Fortbildung</option>
                   </optgroup>
-                  <optgroup label="Abwesenheit">
+                  <optgroup label="Nicht gearbeitet">
                     <option value="urlaub">Urlaub</option>
                     <option value="krank">Krank</option>
                     <option value="feiertag">Feiertag</option>
                     <option value="entlastung">Entlastungstag</option>
-                    <option value="ausgleich">Freizeitausgleich (Plusstunden abbauen)</option>
+                    <option value="ausgleich">Freizeitausgleich (Plus abbauen)</option>
                   </optgroup>
                 </select>
               </div>
-              <div id="zeit-felder" class="field-row">
-                <div class="field">
-                  <label for="von">Von</label>
-                  <input id="von" name="von" type="time">
+              <div class="field">
+                <label for="datum">Datum</label>
+                <input id="datum" name="datum" class="datum-feld" type="text" inputmode="numeric" autocomplete="off"
+                       placeholder="TT.MM.JJJJ" required aria-describedby="datum-hilfe">
+                <p id="datum-hilfe" class="muted"></p>
+              </div>
+              <div id="zeit-felder" class="form">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="von">Von (Uhr)</label>
+                    <input id="von" name="von" class="zeit-feld" type="text" inputmode="numeric" autocomplete="off"
+                           placeholder="08:00" maxlength="5" aria-describedby="zeit-hilfe">
+                  </div>
+                  <div class="field">
+                    <label for="bis">Bis (Uhr)</label>
+                    <input id="bis" name="bis" class="zeit-feld" type="text" inputmode="numeric" autocomplete="off"
+                           placeholder="13:00" maxlength="5" aria-describedby="zeit-hilfe">
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="bis">Bis</label>
-                  <input id="bis" name="bis" type="time">
-                </div>
+                <p id="zeit-hilfe" class="muted">24-Stunden-Uhr, z. B. 13:30. Kurz geht auch: 8 oder 830.</p>
               </div>
               <p id="abwesenheit-hinweis" class="muted" hidden></p>
               <div class="field">
@@ -218,14 +226,14 @@
               <div class="field-row">
                 <div class="field">
                   <label for="p-start">Startdatum der Erfassung</label>
-                  <input id="p-start" type="date" required>
+                  <input id="p-start" class="datum-feld" type="text" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" required>
                 </div>
                 <div class="field">
                   <label for="p-uebertrag">Startsaldo (Übertrag)</label>
                   <input id="p-uebertrag" type="text" autocomplete="off" placeholder="+1:30">
                 </div>
               </div>
-              <p class="muted">Änderungen an Stunden, Arbeitstagen und Start gelten rückwirkend ab dem Startdatum.</p>
+              <p class="muted">Datum so: 01.11.2026. Änderungen an Stunden, Arbeitstagen und Start gelten rückwirkend ab dem Startdatum.</p>
             </fieldset>
 
             <fieldset class="group">
@@ -235,7 +243,7 @@
 
             <fieldset class="group">
               <legend>Dienstplan (feste Zeiten)</legend>
-              <p class="muted">Diese Zeiten werden jeden Arbeitstag automatisch als Kernzeit eingetragen. Zwei Abschnitte mit Lücke: Die Lücke gilt als Pause.</p>
+              <p class="muted">Diese Zeiten werden jeden Arbeitstag automatisch als Kernzeit eingetragen (24-Stunden-Uhr, z. B. 08:00 bis 13:00). Zwei Abschnitte mit Lücke: Die Lücke gilt als Pause.</p>
               <div id="dienstplan-felder" class="dp"></div>
             </fieldset>
 
