@@ -84,6 +84,26 @@ function erstelleServer({ dbPfad, mitBeispieldaten = true }) {
   const cookieSetzen = (token) => `${COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/`;
   const cookieLoeschen = () => `${COOKIE}=; Max-Age=0; HttpOnly; SameSite=Lax; Path=/`;
 
+  function neueSitzung(userId) {
+    const jetzt = Date.now();
+    for (const [t, s] of sitzungen) if (s.bis < jetzt) sitzungen.delete(t); // Abgelaufene aufräumen
+    const token = crypto.randomBytes(32).toString("base64url");
+    sitzungen.set(token, { userId, bis: jetzt + SITZUNG_SEKUNDEN * 1000 });
+    return token;
+  }
+
+  /* Login-Sperre: nach 5 Fehlversuchen müssen alle für 10 Minuten warten. */
+  function aktuelleFehlversuche(schluessel) {
+    const liste = (fehlversuche.get(schluessel) || []).filter((t) => Date.now() - t < SPERRE_SEKUNDEN * 1000);
+    fehlversuche.set(schluessel, liste);
+    return liste;
+  }
+
+  function merkeFehlversuch(schluessel) {
+    if (fehlversuche.size > 10000) fehlversuche.clear(); // Speicher begrenzen
+    fehlversuche.set(schluessel, [...aktuelleFehlversuche(schluessel), Date.now()]);
+  }
+
   function aktuellerUser(req) {
     const token = tokenAus(req);
     const s = token && sitzungen.get(token);
@@ -138,26 +158,17 @@ function erstelleServer({ dbPfad, mitBeispieldaten = true }) {
     const daten = jsonBody(ctx, true) || {};
     const benutzername = String(daten.benutzername ?? "").trim().toLowerCase();
     const schluessel = `${ctx.req.socket.remoteAddress}|${benutzername}`;
-    const jetzt = Date.now();
-    const versuche = (fehlversuche.get(schluessel) || []).filter((t) => jetzt - t < SPERRE_SEKUNDEN * 1000);
-    fehlversuche.set(schluessel, versuche);
-    if (versuche.length >= MAX_FEHLVERSUCHE) {
+    if (aktuelleFehlversuche(schluessel).length >= MAX_FEHLVERSUCHE) {
       throw new ApiFehler(429, "Zu viele Fehlversuche. Bitte warten Sie 10 Minuten und versuchen Sie es dann erneut.", "passwort");
     }
     const u = d.eine("SELECT * FROM users WHERE benutzername=?", benutzername);
     const stimmt = await passwort.pruefe(String(daten.passwort ?? ""), u ? u.passwort_hash : attrappe);
     if (!u || !stimmt) {
-      const liste = fehlversuche.get(schluessel) || [];
-      liste.push(jetzt);
-      fehlversuche.set(schluessel, liste);
-      if (fehlversuche.size > 10000) fehlversuche.clear(); // Speicher begrenzen
+      merkeFehlversuch(schluessel);
       throw new ApiFehler(401, "Benutzername oder Passwort stimmt nicht.", "passwort");
     }
     fehlversuche.delete(schluessel);
-    for (const [t, s] of sitzungen) if (s.bis < jetzt) sitzungen.delete(t);
-    const token = crypto.randomBytes(32).toString("base64url");
-    sitzungen.set(token, { userId: u.id, bis: jetzt + SITZUNG_SEKUNDEN * 1000 });
-    return antwort(201, sitzungsInfo(u), { "Set-Cookie": cookieSetzen(token) });
+    return antwort(201, sitzungsInfo(u), { "Set-Cookie": cookieSetzen(neueSitzung(u.id)) });
   }, { auth: false });
 
   route("DELETE", "/api/session", (ctx) => {

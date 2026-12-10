@@ -119,7 +119,7 @@
               <div class="field">
                 <label for="datum">Datum</label>
                 <input id="datum" name="datum" class="datum-feld" type="text" inputmode="numeric" autocomplete="off"
-                       placeholder="TT.MM.JJJJ" required aria-describedby="datum-hilfe">
+                       placeholder="TT.MM.JJJJ" maxlength="10" required aria-describedby="datum-hilfe">
                 <p id="datum-hilfe" class="muted"></p>
               </div>
               <div id="zeit-felder" class="form">
@@ -160,7 +160,10 @@
           <p id="leer" class="muted" hidden>Noch keine Einträge in diesem Monat.</p>
 
           <details class="log">
-            <summary>Änderungsprotokoll</summary>
+            <summary>
+              <span>Änderungsprotokoll<span id="protokoll-anzahl"></span></span>
+              <span class="log__hinweis" aria-hidden="true"></span>
+            </summary>
             <ul id="protokoll" class="log__list"></ul>
           </details>
         </div>
@@ -211,11 +214,11 @@
               <div class="field-row">
                 <div class="field">
                   <label for="p-kern">Kernzeit pro Woche</label>
-                  <input id="p-kern" type="text" inputmode="numeric" placeholder="25:00" autocomplete="off" value="0:00">
+                  <input id="p-kern" class="dauer-feld" type="text" inputmode="numeric" placeholder="25:00" autocomplete="off" maxlength="6" value="0:00">
                 </div>
                 <div class="field">
                   <label for="p-verf">Verfügungszeit pro Woche</label>
-                  <input id="p-verf" type="text" inputmode="numeric" placeholder="2:00" autocomplete="off" value="0:00">
+                  <input id="p-verf" class="dauer-feld" type="text" inputmode="numeric" placeholder="2:00" autocomplete="off" maxlength="6" value="0:00">
                 </div>
               </div>
               <p class="muted">Als Stunden:Minuten mit Doppelpunkt, z. B. 25:00 oder 2:30.</p>
@@ -226,11 +229,11 @@
               <div class="field-row">
                 <div class="field">
                   <label for="p-start">Startdatum der Erfassung</label>
-                  <input id="p-start" class="datum-feld" type="text" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" required>
+                  <input id="p-start" class="datum-feld" type="text" inputmode="numeric" autocomplete="off" placeholder="TT.MM.JJJJ" maxlength="10" required>
                 </div>
                 <div class="field">
                   <label for="p-uebertrag">Startsaldo (Übertrag)</label>
-                  <input id="p-uebertrag" type="text" autocomplete="off" placeholder="+1:30">
+                  <input id="p-uebertrag" class="saldo-feld" type="text" autocomplete="off" placeholder="+1:30" maxlength="8">
                 </div>
               </div>
               <p class="muted">Datum so: 01.11.2026. Änderungen an Stunden, Arbeitstagen und Start gelten rückwirkend ab dem Startdatum.</p>

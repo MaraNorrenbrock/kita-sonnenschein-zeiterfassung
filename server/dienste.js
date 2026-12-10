@@ -88,36 +88,41 @@ function erzeugeDienste(db) {
     const grenze = stichtag(user.id);
     const start = R.datum(user.start_datum);
     const ts = R.tagessoll(user);
-    const heuteD = heute();
     const nach = eintraegeNachTag(user.id, erster, letzter);
     const feier = R.feiertage(erster.getUTCFullYear());
+
+    /* Gezeigt wird jeder Tag mit Einträgen und jeder Arbeitstag bis heute, auch ohne Eintrag. */
+    const zeigen = (tag, zeilen) => tag >= erster && tag <= letzter
+      && (zeilen.length > 0 || (R.istArbeitstag(user, tag) && start <= tag && tag <= heute()));
+
     const wochen = [];
     for (let montag = R.plusTage(erster, -R.wochentag(erster)); montag <= letzter; montag = R.plusTage(montag, 7)) {
       const tage = [];
-      let soll = 0, ist = 0, pause = 0;
+      const gezaehlt = []; // nur diese Tage gehen in die Wochensumme ein
       for (let i = 0; i < 7; i++) {
         const tag = R.plusTage(montag, i);
-        if (tag < erster || tag > letzter) continue;
         const zeilen = nach.get(R.iso(tag)) || [];
+        if (!zeigen(tag, zeilen)) continue;
         const arbeit = R.istArbeitstag(user, tag);
-        if (zeilen.length === 0 && !(arbeit && start <= tag && tag <= heuteD)) continue;
         const zaehlt = start <= tag && tag <= grenze;
-        const t = R.tageswerte(user, zeilen);
-        const tSoll = arbeit && zaehlt ? ts : 0;
-        if (zaehlt) { soll += tSoll; ist += t.ist; pause += t.pause; }
-        tage.push({
+        const werte = R.tageswerte(user, zeilen);
+        const t = {
           datum: R.iso(tag), wochentag: i, arbeitstag: arbeit, feiertag: feier[R.iso(tag)] || null,
-          soll_min: tSoll, ist_min: t.ist, pause_min: t.pause, eintraege: zeilen.map((z) => eintragAlsDict(z, ts)),
-        });
+          soll_min: arbeit && zaehlt ? ts : 0, ist_min: werte.ist, pause_min: werte.pause,
+          eintraege: zeilen.map((z) => eintragAlsDict(z, ts)),
+        };
+        tage.push(t);
+        if (zaehlt) gezaehlt.push(t);
       }
-      if (tage.length) {
-        const von = R.maxD(montag, erster);
-        wochen.push({
-          kw: R.kalenderwoche(montag), montag: R.iso(montag), von: R.iso(von),
-          bis: R.iso(R.maxD(von, R.minD(R.plusTage(montag, 4), letzter))),
-          soll_min: soll, ist_min: ist, pause_min: pause, saldo_min: ist - soll, tage,
-        });
-      }
+      if (tage.length === 0) continue;
+      const summe = (feld) => gezaehlt.reduce((s, t) => s + t[feld], 0);
+      const von = R.maxD(montag, erster);
+      wochen.push({
+        kw: R.kalenderwoche(montag), montag: R.iso(montag), von: R.iso(von),
+        bis: R.iso(R.maxD(von, R.minD(R.plusTage(montag, 4), letzter))),
+        soll_min: summe("soll_min"), ist_min: summe("ist_min"), pause_min: summe("pause_min"),
+        saldo_min: summe("ist_min") - summe("soll_min"), tage,
+      });
     }
     return {
       person: {
@@ -132,37 +137,36 @@ function erzeugeDienste(db) {
      ein. Idempotent: Jeder Tag wird nur einmal bearbeitet (Tabelle plan_tage), später gelöschte
      oder geänderte Einträge kommen nicht zurück. */
   function planNachtragen(user) {
-    if (user.rolle === "traeger" || !user.arbeitstage) return 0;
     const start = R.datum(user.start_datum);
     const h = heute();
-    if (h < start) return 0;
-    const belegt = new Map();
-    for (const z of alle("SELECT datum, art FROM eintraege WHERE user_id=? AND datum BETWEEN ? AND ?",
-      user.id, R.iso(start), R.iso(h))) {
-      if (!belegt.has(z.datum)) belegt.set(z.datum, new Set());
-      belegt.get(z.datum).add(z.art);
-    }
-    const plan = new Map();
+    if (user.rolle === "traeger" || !user.arbeitstage || h < start) return 0;
+
+    /* Tage mit Kernzeit, Fortbildung oder Abwesenheit bleiben unberührt. */
+    const sperrend = ["kern", "fortbildung", ...R.ABWESEND];
+    const belegt = new Set(alle(
+      `SELECT DISTINCT datum FROM eintraege WHERE user_id=? AND datum BETWEEN ? AND ?
+       AND art IN (${sperrend.map(() => "?").join(",")})`, user.id, R.iso(start), R.iso(h), ...sperrend,
+    ).map((z) => z.datum));
+
+    const plan = {}; // Wochentag -> [[von, bis], ...]
     for (const z of alle("SELECT wochentag, von, bis FROM dienstplan WHERE user_id=? ORDER BY von", user.id)) {
-      if (!plan.has(z.wochentag)) plan.set(z.wochentag, []);
-      plan.get(z.wochentag).push([z.von, z.bis]);
+      (plan[z.wochentag] ||= []).push([z.von, z.bis]);
     }
-    const sperrend = new Set([...R.ABWESEND, "kern", "fortbildung"]);
+
     return transaktion(() => {
       let angelegt = 0;
       for (let tag = start; tag <= h; tag = R.plusTage(tag, 1)) {
-        const d = R.iso(tag);
-        const neu = lauf("INSERT OR IGNORE INTO plan_tage VALUES (?,?)", user.id, d).changes === 1;
-        const frei = ![...(belegt.get(d) || [])].some((art) => sperrend.has(art));
-        if (!neu || !R.istArbeitstag(user, tag) || !frei) continue;
-        const name = R.feiertage(tag.getUTCFullYear())[d];
-        if (name) {
-          lauf("INSERT INTO eintraege (user_id,datum,art,bemerkung,quelle) VALUES (?,?,?,?,'plan')", user.id, d, "feiertag", name);
-          angelegt++;
-          continue;
-        }
-        for (const [von, bis] of plan.get(R.wochentag(tag)) || []) {
-          lauf("INSERT INTO eintraege (user_id,datum,von,bis,art,quelle) VALUES (?,?,?,?,'kern','plan')", user.id, d, von, bis);
+        const datum = R.iso(tag);
+        const neu = lauf("INSERT OR IGNORE INTO plan_tage VALUES (?,?)", user.id, datum).changes === 1;
+        if (!neu || belegt.has(datum) || !R.istArbeitstag(user, tag)) continue;
+
+        const feiertag = R.feiertage(tag.getUTCFullYear())[datum];
+        const zeilen = feiertag
+          ? [["feiertag", null, null, feiertag]]
+          : (plan[R.wochentag(tag)] || []).map(([von, bis]) => ["kern", von, bis, ""]);
+        for (const [art, von, bis, bemerkung] of zeilen) {
+          lauf("INSERT INTO eintraege (user_id,datum,von,bis,art,bemerkung,quelle) VALUES (?,?,?,?,?,?,'plan')",
+            user.id, datum, von, bis, art, bemerkung);
           angelegt++;
         }
       }
@@ -182,31 +186,37 @@ function erzeugeDienste(db) {
       userId, eintragId, R.jetztBerlin(), vonName, aktion, alt, neu);
   }
 
-  /* Überschneidungen und Abwesenheiten prüfen. Gibt die Dienstplan-Einträge zurück, die der
-     neue Eintrag ersetzt (Abwesenheit, Fortbildung). */
+  function pruefeUeberschneidung(w, andere) {
+    if (!w.von) return;
+    const a = R.minuten(w.von), b = R.minuten(w.bis);
+    const z = andere.find((x) => x.von && R.minuten(x.von) < b && a < R.minuten(x.bis));
+    if (z) {
+      throw new ApiFehler(422, `Die Zeit überschneidet sich mit ${z.von}–${z.bis} (${R.ART_TEXT[z.art]}). `
+        + "Bitte den vorhandenen Eintrag korrigieren.", "von");
+    }
+  }
+
+  /* An einem Tag mit Abwesenheit gibt es keine Kernzeit, und umgekehrt. */
+  function pruefeAbwesenheit(w, andere) {
+    const abwesenheit = andere.find((x) => R.ABWESEND.has(x.art));
+    if (R.ABWESEND.has(w.art)) {
+      if (abwesenheit) throw new ApiFehler(422, `An diesem Tag ist bereits ${R.ART_TEXT[abwesenheit.art]} eingetragen.`, "art");
+      if (andere.some((x) => x.art === "kern")) {
+        throw new ApiFehler(422, "Für diesen Tag gibt es schon Kernzeit. Bitte zuerst diesen Eintrag löschen.", "art");
+      }
+    } else if (w.art === "kern" && abwesenheit) {
+      throw new ApiFehler(422, "An diesem Tag ist schon eine Abwesenheit eingetragen.", "art");
+    }
+  }
+
+  /* Prüft einen neuen Eintrag gegen die Einträge desselben Tages. Gibt die Dienstplan-Kernzeit
+     zurück, die er ersetzt (Abwesenheit, Fortbildung). */
   function pruefeKonflikte(user, w, ausserId = 0) {
     const gleiche = alle("SELECT * FROM eintraege WHERE user_id=? AND datum=? AND id!=?", user.id, w.datum, ausserId);
     const ersetzbar = R.ERSETZEND.has(w.art) ? gleiche.filter((z) => z.quelle === "plan" && z.art === "kern") : [];
-    const ids = new Set(ersetzbar.map((z) => z.id));
-    const uebrige = gleiche.filter((z) => !ids.has(z.id));
-    if (w.von) {
-      const a = R.minuten(w.von), b = R.minuten(w.bis);
-      for (const z of uebrige) {
-        if (z.von && R.minuten(z.von) < b && a < R.minuten(z.bis)) {
-          throw new ApiFehler(422, `Die Zeit überschneidet sich mit ${z.von}–${z.bis} (${R.ART_TEXT[z.art]}). `
-            + "Bitte den vorhandenen Eintrag korrigieren.", "von");
-        }
-      }
-    }
-    if (R.ABWESEND.has(w.art)) {
-      for (const z of uebrige) {
-        if (R.ABWESEND.has(z.art)) throw new ApiFehler(422, `An diesem Tag ist bereits ${R.ART_TEXT[z.art]} eingetragen.`, "art");
-        if (z.art === "kern") throw new ApiFehler(422, "Für diesen Tag gibt es schon Kernzeit. Bitte zuerst diesen Eintrag löschen.", "art");
-      }
-    }
-    if (w.art === "kern" && uebrige.some((z) => R.ABWESEND.has(z.art))) {
-      throw new ApiFehler(422, "An diesem Tag ist schon eine Abwesenheit eingetragen.", "art");
-    }
+    const andere = gleiche.filter((z) => !ersetzbar.includes(z));
+    pruefeUeberschneidung(w, andere);
+    pruefeAbwesenheit(w, andere);
     return ersetzbar;
   }
 

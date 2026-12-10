@@ -123,11 +123,7 @@ async function ladeVerwaltung() {
       const text = neu("div");
       text.append(neu("p", p.name, "person__name"),
         neu("p", p.rolle === "traeger" ? ROLLEN[p.rolle] : `${ROLLEN[p.rolle]}, ${p.wochensoll_text} Std./Woche`, "muted"));
-      const knopf = neu("button", "Bearbeiten", "btn btn--secondary btn--small");
-      knopf.type = "button";
-      knopf.setAttribute("aria-label", `Bearbeiten: ${p.name}`);
-      knopf.addEventListener("click", () => bearbeitePerson(p.id));
-      li.append(text, knopf);
+      li.append(text, knopf("Bearbeiten", "btn--secondary", `Bearbeiten: ${p.name}`, () => bearbeitePerson(p.id)));
       liste.append(li);
     }
   } catch (f) {

@@ -19,9 +19,9 @@ function zeigeLogin(text) {
 async function zeigeAnsicht(name) {
   aktuelleAnsicht = name;
   for (const [n, id] of Object.entries(ANSICHTEN)) $(id).hidden = n !== name;
-  for (const knopf of document.querySelectorAll(".nav__btn")) {
-    if (knopf.dataset.ansicht === name) knopf.setAttribute("aria-current", "page");
-    else knopf.removeAttribute("aria-current");
+  for (const schalter of document.querySelectorAll(".nav__btn")) {
+    if (schalter.dataset.ansicht === name) schalter.setAttribute("aria-current", "page");
+    else schalter.removeAttribute("aria-current");
   }
   meldung("");
   if (name === "zeiten") {
@@ -81,8 +81,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("login-form").addEventListener("submit", anmelden);
   $("abmelden").addEventListener("click", abmelden);
   $("passwort-form").addEventListener("submit", passwortAendern);
-  for (const knopf of document.querySelectorAll(".nav__btn")) {
-    knopf.addEventListener("click", () => zeigeAnsicht(knopf.dataset.ansicht));
+  for (const schalter of document.querySelectorAll(".nav__btn")) {
+    schalter.addEventListener("click", () => zeigeAnsicht(schalter.dataset.ansicht));
   }
   bindeZeiten();
   bindeVerwaltung();

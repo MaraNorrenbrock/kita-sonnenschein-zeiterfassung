@@ -6,7 +6,9 @@ const { DatabaseSync } = require("node:sqlite"); // in Node eingebaut, kein Zusa
 const { hashSync } = require("./passwort");
 const R = require("./rechnen");
 
-const SCHEMA_VERSION = 2;
+/* Erhöhen, sobald sich Tabellen oder Beispieldaten ändern. Eine Datenbank mit älterer Version wird
+   beim Start neu angelegt (nur für die Demo gedacht, es gibt noch keine Datenübernahme). */
+const SCHEMA_VERSION = 4;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -56,7 +58,9 @@ CREATE TABLE IF NOT EXISTS log (
 function oeffneDb(pfad, mitBeispieldaten = true) {
   const db = new DatabaseSync(pfad);
   if (db.prepare("PRAGMA user_version").get().user_version !== SCHEMA_VERSION) {
+    const alteDaten = db.prepare("SELECT name FROM sqlite_master WHERE name = 'users'").get();
     for (const t of ["log", "plan_tage", "eintraege", "dienstplan", "users"]) db.exec(`DROP TABLE IF EXISTS ${t}`);
+    if (alteDaten) console.log("Alte Datenbank erkannt: Sie wurde neu angelegt (Beispieldaten sind aktuell).");
   }
   db.exec(SCHEMA);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
@@ -68,7 +72,8 @@ function oeffneDb(pfad, mitBeispieldaten = true) {
 /* ---------- Beispieldaten (alles erfunden) ----------
    Anna ist von Hand eingetragen. Das Team darunter ist datengetrieben: Der Dienstplan füllt
    die Kernzeit selbst, hier stehen nur Besonderheiten (extras) und der Rest der Verfügungszeit. */
-const TEAM_PASSWORT = "demo-team-2026";
+/* Jede Beispielperson hat ihr eigenes Passwort: demo-<Benutzername>-2026 */
+const demoPasswort = (benutzername) => `demo-${benutzername}-2026`;
 const MO_FR = [0, 1, 2, 3, 4];
 const BESPRECHUNGEN = ["2026-11-04", "2026-11-18", "2026-12-02"]; // Mittwoch, alle 2 Wochen, 18-19 Uhr
 const LETZTER_TAG = "2026-12-04";                                   // bis hierhin Verfügungszeit
@@ -85,7 +90,7 @@ function abwesend(von, bis, art, bemerkung) {
 }
 
 const TEAM = [
-  { id: 2, bn: "leitung", pw: "demo-leitung-2026", name: "Leitung Muster", rolle: "admin", kern: 1500, verf: 120,
+  { id: 2, bn: "leitung", name: "Leitung Muster", rolle: "admin", kern: 1500, verf: 120,
     tage: "01234", uebertrag: 0, besprechung: true, plan: [[MO_FR, "08:00", "13:00"]],
     extras: [
       ["2026-11-05", "verfuegung", "06:15", "06:30", "Telefon, Personal"],
@@ -176,16 +181,14 @@ function verfuegungsBloecke(p, start, ohneTage) {
 }
 
 function beispieldaten(db) {
-  const hashes = new Map(); // gleiches Passwort, gleicher Hash: spart beim ersten Start Zeit
-  const hashFuer = (pw) => { if (!hashes.has(pw)) hashes.set(pw, hashSync(pw)); return hashes.get(pw); };
   const person = (id, bn, pw, name, rolle, kern, verf, tage, uebertrag, start = "2026-11-01") =>
     db.prepare("INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run(id, bn, hashFuer(pw), name, rolle, kern, verf, tage, uebertrag, start);
+      .run(id, bn, hashSync(pw), name, rolle, kern, verf, tage, uebertrag, start);
   const plan = db.prepare("INSERT INTO dienstplan (user_id,wochentag,von,bis) VALUES (?,?,?,?)");
   const eintrag = db.prepare("INSERT INTO eintraege (user_id,datum,von,bis,art,bemerkung) VALUES (?,?,?,?,?,?)");
 
   /* Anna: alles von Hand, die Zahlen stehen in den Tests und in der README */
-  person(1, "anna", "demo-anna-2026", "Anna Beispiel", "mitarbeiter", 1500, 120, "01234", 90);
+  person(1, "anna", demoPasswort("anna"), "Anna Beispiel", "mitarbeiter", 1500, 120, "01234", 90);
   for (const tag of MO_FR) plan.run(1, tag, "08:00", "13:00");
   const ende = R.datum("2026-12-07");
   for (let tag = R.datum("2026-11-02"); tag <= ende; tag = R.plusTage(tag, 1)) {
@@ -203,10 +206,10 @@ function beispieldaten(db) {
   }
 
   /* Träger, Leitung und das übrige Team */
-  person(3, "traeger", "demo-traeger-2026", "Träger Beispiel", "traeger", 0, 0, "", 0);
+  person(3, "traeger", demoPasswort("traeger"), "Träger Beispiel", "traeger", 0, 0, "", 0);
   for (const p of TEAM) {
     const start = p.start || "2026-11-01";
-    person(p.id, p.bn, p.pw || TEAM_PASSWORT, p.name, p.rolle || "mitarbeiter", p.kern, p.verf, p.tage, p.uebertrag, start);
+    person(p.id, p.bn, demoPasswort(p.bn), p.name, p.rolle || "mitarbeiter", p.kern, p.verf, p.tage, p.uebertrag, start);
     for (const [tage, von, bis] of p.plan) for (const tag of tage) plan.run(p.id, tag, von, bis);
     const ohneTage = new Set(p.extras.filter((e) => e[1] !== "verfuegung" && e[1] !== "kern").map((e) => e[0]));
     const alle = [...p.extras, ...verfuegungsBloecke(p, R.datum(start), ohneTage)];

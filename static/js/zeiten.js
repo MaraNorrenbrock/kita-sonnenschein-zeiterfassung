@@ -131,17 +131,12 @@ function eintragZeile(e, tag) {
   li.append(kopf, neu("p", e.bemerkung ? `${text}. ${e.bemerkung}` : `${text}.`, "entry__meta"));
 
   if (zeiten.schreiben) {
-    const beschriftung = `${datumKurz(tag.datum)} ${ARTEN[e.art]}`;
-    const aendern = neu("button", "Bearbeiten", "btn btn--secondary btn--small");
-    aendern.type = "button";
-    aendern.setAttribute("aria-label", `Bearbeiten: ${beschriftung}`);
-    aendern.addEventListener("click", () => bearbeiten(e));
-    const loeschen = neu("button", "Löschen", "btn btn--danger btn--small");
-    loeschen.type = "button";
-    loeschen.setAttribute("aria-label", `Löschen: ${beschriftung}`);
-    loeschen.addEventListener("click", () => loescheEintrag(e));
+    const wer = `${datumKurz(tag.datum)} ${ARTEN[e.art]}`;
     const aktionen = neu("div", undefined, "entry__actions");
-    aktionen.append(aendern, loeschen);
+    aktionen.append(
+      knopf("Bearbeiten", "btn--secondary", `Bearbeiten: ${wer}`, () => bearbeiten(e)),
+      knopf("Löschen", "btn--danger", `Löschen: ${wer}`, () => loescheEintrag(e)),
+    );
     li.append(aktionen);
   }
   return li;
@@ -150,6 +145,7 @@ function eintragZeile(e, tag) {
 function zeigeProtokoll(zeilen) {
   const ul = $("protokoll");
   ul.replaceChildren();
+  $("protokoll-anzahl").textContent = zeilen.length ? ` (${zeilen.length})` : "";
   if (zeilen.length === 0) ul.append(neu("li", "Noch keine Änderungen."));
   for (const z of zeilen) {
     const [tag, uhrzeit] = z.zeitpunkt.split("T"); // deutsche Zeit, so gespeichert

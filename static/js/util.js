@@ -49,19 +49,53 @@ function normUhrzeit(text) {
   return h > 23 || min > 59 ? null : `${zwei(h)}:${zwei(min)}`;
 }
 
-/* Erlaubt 08.12.2026, 8.12.26, 8.12. (aktuelles Jahr) und 2026-12-08. Gibt JJJJ-MM-TT oder null zurück. */
+/* Erlaubt 08.12.2026, 8.12.26, 8.12. (aktuelles Jahr) und nur Ziffern wie 08122026, 081226, 0812.
+   Gibt JJJJ-MM-TT oder null zurück. Ziffern allein helfen auf Handys mit Zahlentastatur ohne Punkt. */
 function normDatum(text) {
   const t = String(text).trim();
-  let j, m, d, x;
-  if ((x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t))) [j, m, d] = x.slice(1).map(Number);
-  else if ((x = /^(\d{1,2})\.(\d{1,2})\.?(\d{4}|\d{2})?$/.exec(t))) {
-    d = Number(x[1]); m = Number(x[2]);
-    j = x[3] ? (x[3].length === 2 ? 2000 + Number(x[3]) : Number(x[3])) : Number(heuteIso().slice(0, 4));
-  } else return null;
+  const x = /^(\d{1,2})\.(\d{1,2})\.?(\d{4}|\d{2})?$/.exec(t) || /^(\d{2})(\d{2})(\d{4}|\d{2})?$/.exec(t);
+  if (!x) return null;
+  const d = Number(x[1]), m = Number(x[2]);
+  const j = x[3] ? (x[3].length === 2 ? 2000 + Number(x[3]) : Number(x[3])) : Number(heuteIso().slice(0, 4));
   const probe = new Date(Date.UTC(j, m - 1, d));
   const echt = probe.getUTCFullYear() === j && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d;
   return echt ? `${j}-${zwei(m)}-${zwei(d)}` : null;
 }
+
+/* Welche Zeichen ein Feld überhaupt annimmt. Buchstaben und Sonderzeichen werden gar nicht erst
+   eingetragen. Bei Stunden:Minuten bleiben Komma und Punkt erlaubt, damit die Meldung "bitte mit
+   Doppelpunkt" erscheint, statt dass aus 25,5 stillschweigend 255 wird. */
+const ERLAUBT = {
+  "zeit-feld": /[0-9:.,]/,      // Uhrzeit
+  "datum-feld": /[0-9.]/,       // Datum
+  "dauer-feld": /[0-9:.,]/,     // Stunden:Minuten, z. B. Wochenstunden
+  "saldo-feld": /[0-9:.,+-]/,   // Stunden:Minuten mit Vorzeichen, z. B. Startsaldo
+};
+const erlaubtFuer = (feld) => Object.keys(ERLAUBT).find((klasse) => feld.classList?.contains(klasse));
+
+function bereinige(klasse, text) {
+  return [...text].filter((zeichen) => ERLAUBT[klasse].test(zeichen)).join("");
+}
+
+/* Tippen und Einfügen: Es wird nur der gültige Teil eingetragen. Autofill: wird danach bereinigt. */
+document.addEventListener("beforeinput", (e) => {
+  const klasse = erlaubtFuer(e.target);
+  if (!klasse || !e.data) return;
+  const sauber = bereinige(klasse, e.data);
+  if (sauber === e.data) return;
+  e.preventDefault();
+  if (sauber) {
+    e.target.setRangeText(sauber, e.target.selectionStart, e.target.selectionEnd, "end");
+    e.target.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});
+document.addEventListener("input", (e) => {
+  const klasse = erlaubtFuer(e.target);
+  if (!klasse) return;
+  let text = bereinige(klasse, e.target.value);
+  if (e.target.maxLength > 0) text = text.slice(0, e.target.maxLength);
+  if (text !== e.target.value) e.target.value = text;
+}, true);
 
 /* Beim Verlassen eines Feldes wird die Eingabe ordentlich geschrieben (830 -> 08:30). */
 document.addEventListener("focusout", (e) => {
@@ -97,6 +131,15 @@ function neu(tag, text, klasse) {
   if (text !== undefined) e.textContent = text;
   if (klasse) e.className = klasse;
   return e;
+}
+
+/* Button für Zeilenaktionen (Bearbeiten, Löschen). */
+function knopf(text, klasse, beschriftung, beiKlick) {
+  const k = neu("button", text, `btn ${klasse} btn--small`);
+  k.type = "button";
+  k.setAttribute("aria-label", beschriftung);
+  k.addEventListener("click", beiKlick);
+  return k;
 }
 
 function meldung(text) {

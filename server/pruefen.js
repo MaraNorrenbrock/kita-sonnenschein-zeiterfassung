@@ -37,6 +37,31 @@ function pruefeEintrag(daten, user) {
   return { datum: R.iso(tag), von, bis, art, bemerkung };
 }
 
+/* Dienstplan: Liste von { wochentag, von, bis } -> [[Wochentag, von, bis], ...], nach Zeit sortiert. */
+function pruefeDienstplan(plan, tage) {
+  if (!Array.isArray(plan)) throw new ApiFehler(400, "Ungültige Anfrage.");
+  const jeTag = new Map();
+  for (const p of plan) {
+    if (!istObjekt(p) || !tage.includes(p.wochentag)) throw new ApiFehler(422, "Dienstplanzeiten gibt es nur für Arbeitstage.", "dienstplan");
+    const name = R.TAGE_KURZ[p.wochentag];
+    if (typeof p.von !== "string" || typeof p.bis !== "string" || !ZEIT.test(p.von) || !ZEIT.test(p.bis)) {
+      throw new ApiFehler(422, `Dienstplan ${name}: Bitte Von und Bis angeben.`, "dienstplan");
+    }
+    if (R.minuten(p.bis) <= R.minuten(p.von)) throw new ApiFehler(422, `Dienstplan ${name}: Das Ende muss nach dem Beginn liegen.`, "dienstplan");
+    jeTag.set(p.wochentag, [...(jeTag.get(p.wochentag) || []), p]);
+  }
+  const ergebnis = [];
+  for (const [tag, liste] of jeTag) {
+    liste.sort((x, y) => R.minuten(x.von) - R.minuten(y.von));
+    const ueberschneidung = liste.some((z, i) => i > 0 && R.minuten(liste[i - 1].bis) > R.minuten(z.von));
+    if (liste.length > 3 || ueberschneidung) {
+      throw new ApiFehler(422, `Dienstplan ${R.TAGE_KURZ[tag]}: höchstens 3 Abschnitte, ohne Überschneidung.`, "dienstplan");
+    }
+    for (const z of liste) ergebnis.push([tag, z.von, z.bis]);
+  }
+  return ergebnis;
+}
+
 function pruefePerson(d, neu) {
   if (!istObjekt(d)) throw new ApiFehler(400, "Ungültige Anfrage.");
   const w = { name: String(d.name ?? "").trim(), rolle: d.rolle };
@@ -62,28 +87,7 @@ function pruefePerson(d, neu) {
     uebertrag: R.parseDauer(d.uebertrag_start ?? "0:00", "uebertrag_start", "Startsaldo", true),
   });
 
-  const plan = d.dienstplan ?? [];
-  if (!Array.isArray(plan)) throw new ApiFehler(400, "Ungültige Anfrage.");
-  const jeTag = new Map();
-  for (const p of plan) {
-    if (!istObjekt(p) || !tage.includes(p.wochentag)) throw new ApiFehler(422, "Dienstplanzeiten gibt es nur für Arbeitstage.", "dienstplan");
-    const name = R.TAGE_KURZ[p.wochentag];
-    if (typeof p.von !== "string" || typeof p.bis !== "string" || !ZEIT.test(p.von) || !ZEIT.test(p.bis)) {
-      throw new ApiFehler(422, `Dienstplan ${name}: Bitte Von und Bis angeben.`, "dienstplan");
-    }
-    if (R.minuten(p.bis) <= R.minuten(p.von)) throw new ApiFehler(422, `Dienstplan ${name}: Das Ende muss nach dem Beginn liegen.`, "dienstplan");
-    if (!jeTag.has(p.wochentag)) jeTag.set(p.wochentag, []);
-    jeTag.get(p.wochentag).push([R.minuten(p.von), R.minuten(p.bis), p.von, p.bis]);
-  }
-  w.plan = [];
-  for (const [tag, liste] of jeTag) {
-    liste.sort((x, y) => x[0] - y[0]);
-    const ueberschneidung = liste.some((z, i) => i < liste.length - 1 && z[1] > liste[i + 1][0]);
-    if (liste.length > 3 || ueberschneidung) {
-      throw new ApiFehler(422, `Dienstplan ${R.TAGE_KURZ[tag]}: höchstens 3 Abschnitte, ohne Überschneidung.`, "dienstplan");
-    }
-    for (const [, , von, bis] of liste) w.plan.push([tag, von, bis]);
-  }
+  w.plan = pruefeDienstplan(d.dienstplan ?? [], tage);
 
   if (neu) {
     w.benutzername = String(d.benutzername ?? "").trim().toLowerCase();

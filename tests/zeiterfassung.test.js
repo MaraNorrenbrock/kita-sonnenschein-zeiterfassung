@@ -14,6 +14,7 @@ const vm = require("node:vm");
 const R = require("../server/rechnen");
 const { erstelleServer, MAX_FEHLVERSUCHE } = require("../server/app");
 const { hashSync } = require("../server/passwort");
+const { oeffneDb } = require("../server/schema");
 
 const PASSWORT = "passwort-12345";
 const HASH = hashSync(PASSWORT); // einmal rechnen, alle Test-Personen teilen ihn
@@ -375,7 +376,7 @@ test("Deutsche Zeit: Datum und Uhrzeit kommen aus Europe/Berlin", () => {
 function ladeUtil() {
   const code = fs.readFileSync(path.join(__dirname, "..", "static", "js", "util.js"), "utf8");
   const kontext = { document: { addEventListener() {} }, HTMLInputElement: class {}, Event: class {}, Intl, Date };
-  return vm.runInNewContext(`${code}\n({ normUhrzeit, normDatum, datumAnzeige, heuteIso })`, kontext);
+  return vm.runInNewContext(`${code}\n({ normUhrzeit, normDatum, datumAnzeige, heuteIso, bereinige })`, kontext);
 }
 
 test("Uhrzeit-Eingabe: 24-Stunden-Uhr, kurze und handgeschriebene Formen", () => {
@@ -391,9 +392,11 @@ test("Datums-Eingabe: TT.MM.JJJJ, Tag zuerst", () => {
   const { normDatum, datumAnzeige, heuteIso } = ladeUtil();
   assert.equal(normDatum("08.12.2026"), "2026-12-08");
   assert.equal(normDatum("8.12.26"), "2026-12-08");
-  assert.equal(normDatum("2026-12-08"), "2026-12-08");
+  assert.equal(normDatum("08122026"), "2026-12-08");  // nur Ziffern, für Handys ohne Punkt auf der Tastatur
+  assert.equal(normDatum("081226"), "2026-12-08");
   assert.equal(normDatum("8.12."), `${heuteIso().slice(0, 4)}-12-08`); // Jahr ergänzt
-  for (const falsch of ["", "31.02.2026", "12/08/2026", "32.1.2026", "abc", "8-12-2026"]) assert.equal(normDatum(falsch), null, falsch);
+  assert.equal(normDatum("0812"), `${heuteIso().slice(0, 4)}-12-08`);
+  for (const falsch of ["", "31.02.2026", "12/08/2026", "32.1.2026", "abc", "8-12-2026", "2026-12-08"]) assert.equal(normDatum(falsch), null, falsch);
   assert.equal(datumAnzeige("2026-12-08"), "08.12.2026");
 });
 
@@ -429,10 +432,20 @@ test("Beispieldaten: 13 Personen, Annas Zahlen, keine Überschneidungen, alle Ko
     .filter((e) => !e.arbeitstage.includes(String(R.wochentag(R.datum(e.datum)))));
   assert.deepEqual(abwesenheitOhneArbeitstag, []);
 
-  for (const bn of ["anna", "traeger", "clara", "gerd", "ines"]) {
-    const pw = { anna: "demo-anna-2026", traeger: "demo-traeger-2026" }[bn] || "demo-team-2026";
-    assert.equal((await env.client().post("/api/session", { benutzername: bn, passwort: pw })).status, 201, bn);
+});
+
+test("Beispieldaten: jede Person hat ihr eigenes Passwort (demo-<Benutzername>-2026)", async (t) => {
+  const env = await umgebung(t, true);
+  const hashes = env.app.db.prepare("SELECT benutzername, passwort_hash FROM users").all();
+  assert.equal(hashes.length, 13);
+  assert.equal(new Set(hashes.map((h) => h.passwort_hash)).size, 13); // keine zwei gleich
+  for (const { benutzername } of hashes) {
+    const richtig = await env.client().post("/api/session", { benutzername, passwort: `demo-${benutzername}-2026` });
+    assert.equal(richtig.status, 201, benutzername);
   }
+  // Das Passwort einer anderen Person und das frühere gemeinsame Passwort funktionieren nicht mehr
+  assert.equal((await env.client().post("/api/session", { benutzername: "clara", passwort: "demo-gerd-2026" })).status, 401);
+  assert.equal((await env.client().post("/api/session", { benutzername: "clara", passwort: "demo-team-2026" })).status, 401);
 });
 
 test("Beispieldaten: Teilzeit mit 4 Tagen und ungleiche Tage rechnen richtig", async (t) => {
@@ -448,4 +461,30 @@ test("Beispieldaten: Teilzeit mit 4 Tagen und ungleiche Tage rechnen richtig", a
   assert.equal(montag.pause_min, 0);
   const gerd = await env.blatt(chef, "2026-11", await id("Gerd Muster"));
   assert.ok(gerd.saldo.uebertrag_min >= 42 * 60);
+});
+
+test("Eingabefelder lassen nur passende Zeichen zu", () => {
+  const { bereinige } = ladeUtil();
+  assert.equal(bereinige("zeit-feld", "8a:3 0x!"), "8:30");        // keine Buchstaben, Leer- oder Sonderzeichen
+  assert.equal(bereinige("zeit-feld", "13.30"), "13.30");           // Punkt und Komma bleiben erlaubt
+  assert.equal(bereinige("datum-feld", "08.12.2026abc/-"), "08.12.2026");
+  assert.equal(bereinige("dauer-feld", "25:00 Std"), "25:00");
+  assert.equal(bereinige("dauer-feld", "2,5"), "2,5");              // bleibt stehen, der Server erklärt dann "mit Doppelpunkt"
+  assert.equal(bereinige("saldo-feld", "-1:30h"), "-1:30");
+  assert.equal(bereinige("saldo-feld", "+0:45"), "+0:45");
+});
+
+test("Alte Datenbank wird erkannt und mit den aktuellen Beispieldaten neu angelegt", async (t) => {
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), "kita-alt-"));
+  t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
+  const pfad = path.join(ordner, "alt.db");
+  const alt = oeffneDb(pfad, true);                    // so sah die Datenbank nach dem ersten Start aus:
+  alt.exec("DELETE FROM eintraege WHERE user_id > 3; DELETE FROM dienstplan WHERE user_id > 3; "
+    + "DELETE FROM users WHERE id > 3; PRAGMA user_version = 2"); // nur 3 Konten, ältere Version
+  assert.equal(alt.prepare("SELECT COUNT(*) AS n FROM users").get().n, 3);
+  alt.close();
+  const neu = oeffneDb(pfad, true);
+  assert.equal(neu.prepare("SELECT COUNT(*) AS n FROM users").get().n, 13);
+  assert.ok(neu.prepare("SELECT 1 AS x FROM users WHERE benutzername = 'clara'").get());
+  neu.close();
 });
