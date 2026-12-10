@@ -145,7 +145,6 @@ function eintragZeile(e, tag) {
 function zeigeProtokoll(zeilen) {
   const ul = $("protokoll");
   ul.replaceChildren();
-  $("protokoll-anzahl").textContent = zeilen.length ? ` (${zeilen.length})` : "";
   if (zeilen.length === 0) ul.append(neu("li", "Noch keine Änderungen."));
   for (const z of zeilen) {
     const [tag, uhrzeit] = z.zeitpunkt.split("T"); // deutsche Zeit, so gespeichert

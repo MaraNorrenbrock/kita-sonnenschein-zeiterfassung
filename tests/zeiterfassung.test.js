@@ -376,7 +376,7 @@ test("Deutsche Zeit: Datum und Uhrzeit kommen aus Europe/Berlin", () => {
 function ladeUtil() {
   const code = fs.readFileSync(path.join(__dirname, "..", "static", "js", "util.js"), "utf8");
   const kontext = { document: { addEventListener() {} }, HTMLInputElement: class {}, Event: class {}, Intl, Date };
-  return vm.runInNewContext(`${code}\n({ normUhrzeit, normDatum, datumAnzeige, heuteIso, bereinige })`, kontext);
+  return vm.runInNewContext(`${code}\n({ normUhrzeit, normDatum, datumAnzeige, heuteIso, bereinige, normDauer, maskeUhrzeit })`, kontext);
 }
 
 test("Uhrzeit-Eingabe: 24-Stunden-Uhr, kurze und handgeschriebene Formen", () => {
@@ -487,4 +487,28 @@ test("Alte Datenbank wird erkannt und mit den aktuellen Beispieldaten neu angele
   assert.equal(neu.prepare("SELECT COUNT(*) AS n FROM users").get().n, 13);
   assert.ok(neu.prepare("SELECT 1 AS x FROM users WHERE benutzername = 'clara'").get());
   neu.close();
+});
+
+test("Uhrzeit-Maske: Ziffern werden beim Tippen zur Uhrzeit", () => {
+  const { maskeUhrzeit } = ladeUtil();
+  for (const [eingabe, erwartet] of [["8", "8"], ["83", "8:3"], ["830", "8:30"], ["14", "14"], ["145", "14:5"], ["1400", "14:00"],
+    ["0830", "08:30"], ["083", "08:3"], ["23", "23"], ["235", "23:5"], ["24", "2:4"], ["615", "6:15"], ["173045", "17:30"]]) {
+    assert.equal(maskeUhrzeit(eingabe), erwartet, eingabe);
+  }
+});
+
+test("Stunden-Eingabe: 25 -> 25:00, Startsaldo mit Vorzeichen, Ergebnis passt zum Server", () => {
+  const { normDauer } = ladeUtil();
+  for (const [eingabe, erwartet] of [["25", "25:00"], ["2", "2:00"], ["230", "2:30"], ["2530", "25:30"], ["25:30", "25:30"],
+    ["2:05", "2:05"], ["0", "0:00"], [" 20 ", "20:00"]]) {
+    assert.equal(normDauer(eingabe), erwartet, eingabe);
+  }
+  for (const [eingabe, erwartet] of [["1:30", "+1:30"], ["-130", "-1:30"], ["+0:45", "+0:45"], ["-2:15", "-2:15"], ["0", "0:00"], ["90", "+90:00"]]) {
+    assert.equal(normDauer(eingabe, true), erwartet, eingabe);
+  }
+  for (const falsch of ["", "abc", "2:5", "25:75", "-1:30", "12345", "2,5"]) assert.equal(normDauer(falsch), null, falsch);
+  // Was die Oberfläche schreibt, versteht der Server genau so
+  assert.equal(R.parseDauer(normDauer("2530"), "x", "T"), 25 * 60 + 30);
+  assert.equal(R.parseDauer(normDauer("-130", true), "x", "T", true), -90);
+  assert.equal(R.parseDauer(normDauer("1:30", true), "x", "T", true), 90);
 });

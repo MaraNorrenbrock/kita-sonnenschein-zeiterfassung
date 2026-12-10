@@ -49,6 +49,28 @@ function normUhrzeit(text) {
   return h > 23 || min > 59 ? null : `${zwei(h)}:${zwei(min)}`;
 }
 
+/* Stunden:Minuten (Wochenstunden, Startsaldo). 25 -> 25:00, 230 -> 2:30, 2530 -> 25:30.
+   Mit Vorzeichen (Startsaldo) steht immer + oder -: 1:30 -> +1:30. Sonst null. */
+function normDauer(text, mitVorzeichen = false) {
+  const t = String(text).trim();
+  const m = /^([+-]?)(\d{1,2})(?::(\d{2}))?$/.exec(t) || /^([+-]?)(\d{1,2})(\d{2})$/.exec(t);
+  if (!m || (m[1] && !mitVorzeichen)) return null;
+  const h = Number(m[2]), min = Number(m[3] || 0);
+  if (min > 59) return null;
+  const zeit = `${h}:${zwei(min)}`;
+  if (!mitVorzeichen || (h === 0 && min === 0)) return zeit;
+  return (m[1] === "-" ? "-" : "+") + zeit;
+}
+
+/* Maske beim Tippen: Aus reinen Ziffern wird die Uhrzeit mit Doppelpunkt (830 -> 8:30, 1330 -> 13:30).
+   Ob die Stunde ein- oder zweistellig ist, ergibt sich aus der ersten Ziffer. */
+function maskeUhrzeit(ziffern) {
+  const zweistellig = ziffern.length >= 2 && (ziffern[0] <= "1" || (ziffern[0] === "2" && ziffern[1] <= "3"));
+  const stunde = zweistellig ? 2 : 1;
+  const d = ziffern.slice(0, stunde + 2);
+  return d.length > stunde ? `${d.slice(0, stunde)}:${d.slice(stunde)}` : d;
+}
+
 /* Erlaubt 08.12.2026, 8.12.26, 8.12. (aktuelles Jahr) und nur Ziffern wie 08122026, 081226, 0812.
    Gibt JJJJ-MM-TT oder null zurück. Ziffern allein helfen auf Handys mit Zahlentastatur ohne Punkt. */
 function normDatum(text) {
@@ -93,6 +115,8 @@ document.addEventListener("input", (e) => {
   const klasse = erlaubtFuer(e.target);
   if (!klasse) return;
   let text = bereinige(klasse, e.target.value);
+  // Reine Ziffern am Ende der Eingabe werden zur Uhrzeit. Wer selbst einen Doppelpunkt tippt, behält seine Eingabe.
+  if (klasse === "zeit-feld" && /^\d+$/.test(text) && e.target.selectionStart === e.target.value.length) text = maskeUhrzeit(text);
   if (e.target.maxLength > 0) text = text.slice(0, e.target.maxLength);
   if (text !== e.target.value) e.target.value = text;
 }, true);
@@ -103,6 +127,9 @@ document.addEventListener("focusout", (e) => {
   if (!(feld instanceof HTMLInputElement) || !feld.value.trim()) return;
   if (feld.classList.contains("zeit-feld")) {
     const n = normUhrzeit(feld.value);
+    if (n) feld.value = n;
+  } else if (feld.classList.contains("dauer-feld") || feld.classList.contains("saldo-feld")) {
+    const n = normDauer(feld.value, feld.classList.contains("saldo-feld"));
     if (n) feld.value = n;
   } else if (feld.classList.contains("datum-feld")) {
     const n = normDatum(feld.value);

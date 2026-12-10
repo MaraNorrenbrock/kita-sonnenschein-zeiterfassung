@@ -118,21 +118,15 @@ input[aria-invalid="true"] { border-color: var(--color-negative); }
 .entry__actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
 /* --- Protokoll ---------------------------------------------- */
-/* Das Protokoll klappt auf und zu. Die Zeile sieht deshalb wie ein Button aus: Rahmen, Aktionsfarbe,
-   rechts ein Pfeil mit Text. Die Hinweis-Schrift ist für Screenreader versteckt, sie sagen den
-   Zustand (auf-/zugeklappt) selbst an. */
+/* Das Protokoll klappt auf und zu. Damit man es als Button erkennt: Rahmen und Aktionsfarbe. */
 .log summary {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  display: flex; align-items: center;
   min-height: var(--touch); padding: 0.5rem 1rem;
   border: 2px solid var(--color-action); border-radius: var(--radius);
   color: var(--color-action); font-weight: 600; cursor: pointer; list-style: none;
 }
 .log summary::-webkit-details-marker { display: none; }
-.log summary:hover { background: var(--color-tint); }
-.log__hinweis { font-weight: 400; white-space: nowrap; }
-.log__hinweis::before { content: "Anzeigen ▾"; }
-.log[open] .log__hinweis::before { content: "Ausblenden ▴"; }
-.log[open] summary { background: var(--color-tint); }
+.log summary:hover, .log[open] summary { background: var(--color-tint); }
 .log__list { display: grid; gap: var(--space-1); margin-top: var(--space-1); }
 .log__list li { padding-bottom: var(--space-1); border-bottom: var(--border-width) solid var(--color-border); }
 

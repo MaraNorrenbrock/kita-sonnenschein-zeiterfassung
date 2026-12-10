@@ -135,7 +135,7 @@
                            placeholder="13:00" maxlength="5" aria-describedby="zeit-hilfe">
                   </div>
                 </div>
-                <p id="zeit-hilfe" class="muted">24-Stunden-Uhr, z. B. 13:30. Kurz geht auch: 8 oder 830.</p>
+                <p id="zeit-hilfe" class="muted">24-Stunden-Uhr. Einfach Ziffern tippen, der Doppelpunkt kommt von selbst: 1330 wird 13:30.</p>
               </div>
               <p id="abwesenheit-hinweis" class="muted" hidden></p>
               <div class="field">
@@ -160,10 +160,7 @@
           <p id="leer" class="muted" hidden>Noch keine Einträge in diesem Monat.</p>
 
           <details class="log">
-            <summary>
-              <span>Änderungsprotokoll<span id="protokoll-anzahl"></span></span>
-              <span class="log__hinweis" aria-hidden="true"></span>
-            </summary>
+            <summary>Änderungsprotokoll</summary>
             <ul id="protokoll" class="log__list"></ul>
           </details>
         </div>
@@ -221,7 +218,7 @@
                   <input id="p-verf" class="dauer-feld" type="text" inputmode="numeric" placeholder="2:00" autocomplete="off" maxlength="6" value="0:00">
                 </div>
               </div>
-              <p class="muted">Als Stunden:Minuten mit Doppelpunkt, z. B. 25:00 oder 2:30.</p>
+              <p class="muted">Stunden:Minuten, z. B. 25:00 oder 2:30. Kurz geht auch: 25 wird 25:00, 230 wird 2:30.</p>
             </fieldset>
 
             <fieldset class="group">
@@ -236,7 +233,7 @@
                   <input id="p-uebertrag" class="saldo-feld" type="text" autocomplete="off" placeholder="+1:30" maxlength="8">
                 </div>
               </div>
-              <p class="muted">Datum so: 01.11.2026. Änderungen an Stunden, Arbeitstagen und Start gelten rückwirkend ab dem Startdatum.</p>
+              <p class="muted">Datum so: 01.11.2026. Startsaldo mit Vorzeichen, z. B. +1:30 oder -2:15 (Plus oder Minus aus der Zeit davor). Änderungen an Stunden, Arbeitstagen und Start gelten rückwirkend ab dem Startdatum.</p>
             </fieldset>
 
             <fieldset class="group">
