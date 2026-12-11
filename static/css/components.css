@@ -120,7 +120,7 @@ input[aria-invalid="true"] { border-color: var(--color-negative); }
 /* --- Protokoll ---------------------------------------------- */
 /* Das Protokoll klappt auf und zu. Damit man es als Button erkennt: Rahmen und Aktionsfarbe. */
 .log summary {
-  display: flex; align-items: center;
+  display: inline-flex; align-items: center;
   min-height: var(--touch); padding: 0.5rem 1rem;
   border: 2px solid var(--color-action); border-radius: var(--radius);
   color: var(--color-action); font-weight: 600; cursor: pointer; list-style: none;
